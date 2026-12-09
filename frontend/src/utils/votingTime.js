@@ -1,10 +1,12 @@
+import { useEffect, useState } from "react";
+
 export async function fetchVotingTime() {
   const res = await fetch("/api/titles/voting-time");
   if (!res.ok) {
     const message = await res.text();
     throw new Error(message || `Failed to load voting schedule (${res.status})`);
   }
-  return await res.json();
+  return withServerTimeOffset(await res.json());
 }
 
 export async function saveVotingTime(payload) {
@@ -18,16 +20,41 @@ export async function saveVotingTime(payload) {
     const text = await res.text();
     throw new Error(text || "Failed to update voting schedule");
   }
-  return await res.json();
+  return withServerTimeOffset(await res.json());
 }
 
-export function formatRemainingTime(deadlineStr, serverTimeOffset = 0) {
+function withServerTimeOffset(schedule) {
+  const serverTime = Date.parse(schedule.serverTime);
+  return {
+    ...schedule,
+    serverTimeOffset: Number.isFinite(serverTime) ? serverTime - Date.now() : 0,
+  };
+}
+
+export function useVotingCountdown(schedule) {
+  const [now, setNow] = useState(Date.now);
+  const { deadline, serverTimeOffset = 0 } = schedule ?? {};
+
+  useEffect(() => {
+    if (!deadline) return;
+    setNow(Date.now());
+    const interval = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(interval);
+  }, [deadline, serverTimeOffset]);
+
+  const countdown = formatRemainingTime(deadline, serverTimeOffset, now);
+  return {
+    countdown,
+    isVotingClosed: Boolean(schedule?.isClosed || schedule?.votingClosed || countdown?.expired),
+  };
+}
+
+export function formatRemainingTime(deadlineStr, serverTimeOffset = 0, now = Date.now()) {
   if (!deadlineStr) return null;
   const target = new Date(deadlineStr).getTime();
   if (Number.isNaN(target)) return null;
 
-  const now = Date.now() + serverTimeOffset;
-  const diff = target - now;
+  const diff = target - (now + serverTimeOffset);
   if (diff <= 0) {
     return { expired: true, text: "00:00:00", totalMs: 0, days: 0, hours: 0, minutes: 0, seconds: 0 };
   }

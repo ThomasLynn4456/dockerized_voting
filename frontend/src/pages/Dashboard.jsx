@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 import "./Dashboard.css";
 import { getVoteRatio, setVoteRatio } from "../utils/voteStore";
-import { fetchVotingTime, saveVotingTime, formatRemainingTime } from "../utils/votingTime";
+import { fetchVotingTime, saveVotingTime, useVotingCountdown } from "../utils/votingTime";
 import CandidateGallery from "../components/CandidateGallery";
 
 const API_URL = "/api/candidates";
@@ -48,7 +48,7 @@ function Dashboard() {
     const [votingSchedule, setVotingSchedule] = useState({ deadline: "", isClosed: false, votingClosed: false });
     const [deadlineInput, setDeadlineInput] = useState("");
     const [isSavingSchedule, setIsSavingSchedule] = useState(false);
-    const [timerCountdown, setTimerCountdown] = useState(null);
+    const { countdown: timerCountdown, isVotingClosed } = useVotingCountdown(votingSchedule);
     const [activePanel, setActivePanel] = useState("overview");
 
     const loadCandidates = async () => {
@@ -94,18 +94,6 @@ function Dashboard() {
         loadPublishedResults();
         loadVotingSchedule();
     }, []);
-
-    useEffect(() => {
-        const interval = setInterval(() => {
-            if (votingSchedule?.deadline) {
-                const remaining = formatRemainingTime(votingSchedule.deadline);
-                setTimerCountdown(remaining);
-            } else {
-                setTimerCountdown(null);
-            }
-        }, 1000);
-        return () => clearInterval(interval);
-    }, [votingSchedule]);
 
     const handleSaveDeadline = async (customIso = null) => {
         try {
@@ -1096,9 +1084,9 @@ function Dashboard() {
                             Set an automatic timer after which student votes will be disabled across all categories.
                         </p>
                     </div>
-                    <div className={`voting-status-badge ${votingSchedule?.isClosed ? "is-closed" : (votingSchedule?.deadline ? "is-scheduled" : "is-open")}`}>
+                    <div className={`voting-status-badge ${isVotingClosed ? "is-closed" : (votingSchedule?.deadline ? "is-scheduled" : "is-open")}`}>
                         <span className="status-indicator-dot" />
-                        {votingSchedule?.isClosed
+                        {isVotingClosed
                             ? "Voting Closed"
                             : (votingSchedule?.deadline
                                 ? `Active · Closes in ${timerCountdown?.text || "calculating..."}`
@@ -1147,14 +1135,14 @@ function Dashboard() {
                             type="button"
                             className="delete-button"
                             onClick={handleCloseVotingNow}
-                            disabled={isSavingSchedule || votingSchedule?.isClosed}
+                            disabled={isSavingSchedule || isVotingClosed}
                             title="Immediately disable voting for all students"
                         >
                             <i className="fa-solid fa-lock" aria-hidden="true" />
                             Close Voting Now
                         </button>
 
-                        {(votingSchedule?.deadline || votingSchedule?.isClosed) && (
+                        {(votingSchedule?.deadline || isVotingClosed) && (
                             <button
                                 type="button"
                                 className="secondary-button"

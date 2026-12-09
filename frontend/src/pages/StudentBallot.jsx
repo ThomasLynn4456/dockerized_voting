@@ -1,28 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { fetchCurrentStudent, saveStudentSession } from "../utils/studentSession";
-import { fetchVotingTime, formatRemainingTime } from "../utils/votingTime";
+import { fetchCurrentStudent } from "../utils/studentSession";
+import { fetchVotingTime, useVotingCountdown } from "../utils/votingTime";
 import CandidateGallery from "../components/CandidateGallery";
 
-import "./Boy.css";
+import "./StudentBallot.css";
 
 import logo from "./img/logo1.png";
 
-function Icon({ name }) {
-  const paths = {
-    home: <path d="M3 11.5 12 4l9 7.5V21h-6v-6H9v6H3z" />,
-    person: <><circle cx="12" cy="7" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
-    chart: <><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>,
-    info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7h.01" /></>,
-    back: <path d="m15 18-6-6 6-6" />,
-  };
+const DIVISIONS = {
+  male: { label: "Male", heading: "Boy Candidates" },
+  female: { label: "Female", heading: "Girl Candidates" },
+};
 
-  return (
-    <svg className="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-      {paths[name]}
-    </svg>
-  );
-}
+const candidateMatchesDivision = (candidate, division) =>
+  candidate.gender?.toLowerCase() === division;
 
 function Sparkles({ burst }) {
   if (!burst) return null;
@@ -73,82 +65,67 @@ function VoteCelebration({ candidateName, category }) {
   );
 }
 
-function Boy() {
+function StudentBallot({ division }) {
   const navigate = useNavigate();
+  const { heading, label } = DIVISIONS[division];
   const [student, setStudent] = useState(null);
-  const [candidatesList, setCandidatesList] = useState([]);
-  const [titlesList, setTitlesList] = useState([]);
+  const [candidates, setCandidates] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [activeSparkle, setActiveSparkle] = useState({ key: "", id: 0 });
   const [celebration, setCelebration] = useState(null);
   const [alert, setAlert] = useState({ visible: false, type: "success", message: "" });
-  const [votingSchedule, setVotingSchedule] = useState({ deadline: "", isClosed: false });
-  const [countdown, setCountdown] = useState(null);
+  const [votingSchedule, setVotingSchedule] = useState(null);
+  const { countdown, isVotingClosed } = useVotingCountdown(votingSchedule);
+  const alertTimer = useRef(null);
   const sparkleTimer = useRef(null);
   const celebrationTimer = useRef(null);
   const sparkleCounter = useRef(0);
+  const voteInProgress = useRef(false);
 
   useEffect(() => {
-    async function loadData() {
-      const currentStudent = await fetchCurrentStudent();
-      if (!currentStudent) {
-        navigate("/welcome");
-        return;
-      }
-      setStudent(currentStudent);
+    let active = true;
 
+    async function loadBallot() {
       try {
-        const [candRes, titlesRes, timeData] = await Promise.all([
-          fetch("/api/candidates"),
-          fetch("/api/titles"),
-          fetchVotingTime()
+        const currentStudent = await fetchCurrentStudent();
+        if (!active) return;
+        if (!currentStudent) {
+          navigate("/welcome", { replace: true });
+          return;
+        }
+        setStudent(currentStudent);
+
+        const [candidateResult, scheduleResult] = await Promise.allSettled([
+          fetch("/api/candidates").then((response) => {
+            if (!response.ok) throw new Error("Could not load candidates. Please refresh to try again.");
+            return response.json();
+          }),
+          fetchVotingTime(),
         ]);
-        if (candRes.ok) {
-          const data = await candRes.json();
-          const maleCandidates = (data || []).filter(
-            (c) => c.gender && c.gender.toLowerCase() === "male"
-          );
-          setCandidatesList(maleCandidates);
-        }
-        if (titlesRes.ok) {
-          const titlesData = await titlesRes.json();
-          const maleTitles = (titlesData || [])
-            .filter((t) => t.gender && t.gender.toLowerCase() === "male")
-            .map((t) => t.name);
-          setTitlesList(maleTitles);
-        }
-        if (timeData) {
-          setVotingSchedule(timeData);
-          if (timeData.deadline) {
-            setCountdown(formatRemainingTime(timeData.deadline));
-          }
-        }
-      } catch (err) {
-        console.error("Could not load backend candidates:", err);
+        if (!active) return;
+        if (candidateResult.status === "rejected") throw candidateResult.reason;
+        setCandidates(candidateResult.value.filter((candidate) => candidateMatchesDivision(candidate, division)));
+        if (scheduleResult.status === "fulfilled") setVotingSchedule(scheduleResult.value);
+      } catch {
+        if (active) setLoadError("Could not load the ballot. Please refresh to try again.");
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
-    loadData();
+
+    loadBallot();
 
     return () => {
+      active = false;
+      window.clearTimeout(alertTimer.current);
       window.clearTimeout(sparkleTimer.current);
       window.clearTimeout(celebrationTimer.current);
     };
-  }, [navigate]);
+  }, [division, navigate]);
 
-  useEffect(() => {
-    if (!votingSchedule?.deadline) return;
-    const interval = setInterval(() => {
-      const remaining = formatRemainingTime(votingSchedule.deadline);
-      setCountdown(remaining);
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [votingSchedule]);
-
-  const isVotingClosed = Boolean(
-    votingSchedule?.votingClosed || votingSchedule?.isClosed || (countdown && countdown.expired)
-  );
+  const votedTitles = new Set(student?.votedTitles?.map((title) => title.toLowerCase()));
 
   const resolveImageUrl = (photoValue) => {
     if (!photoValue) {
@@ -169,8 +146,8 @@ function Boy() {
 
   const showAlert = (type, message) => {
     setAlert({ visible: true, type, message });
-    window.clearTimeout(showAlert.timeoutId);
-    showAlert.timeoutId = window.setTimeout(() => {
+    window.clearTimeout(alertTimer.current);
+    alertTimer.current = window.setTimeout(() => {
       setAlert((prev) => ({ ...prev, visible: false }));
     }, 2600);
   };
@@ -184,15 +161,13 @@ function Boy() {
     }
 
     const titleName = category;
-    const isAlreadyVoted = student?.votedTitles?.some(
-      (t) => t.toLowerCase() === titleName.toLowerCase()
-    );
-
-    if (isAlreadyVoted) {
+    if (votedTitles.has(titleName.toLowerCase())) {
       showAlert("error", `You have already voted in title: ${titleName}!`);
       return;
     }
 
+    voteInProgress.current = true;
+    setSubmitting(true);
     try {
       const response = await fetch(
         `/api/titles/${encodeURIComponent(titleName)}/candidates/${candidate.id}/vote`,
@@ -203,20 +178,25 @@ function Boy() {
       );
 
       if (!response.ok) {
-        const errText = await response.text();
-        throw new Error(errText || "Voting failed");
+        if (response.status === 401) {
+          navigate("/welcome", { replace: true });
+          return;
+        }
+        if (response.status === 409) {
+          setStudent((current) => ({
+            ...current,
+            votedTitles: [...votedTitles, titleName.toLowerCase()],
+          }));
+        }
+        if (response.status === 403) {
+          setVotingSchedule((current) => ({ ...current, isClosed: true }));
+        }
+        const message = await response.text();
+        throw new Error(message || "Voting failed");
       }
 
-      const resData = await response.json();
-      const updatedVotedTitles = resData.votedTitles || [...(student?.votedTitles || []), titleName.toLowerCase()];
-      const updatedStudent = {
-        ...student,
-        hasVoted: resData.hasVoted,
-        votedTitles: updatedVotedTitles,
-      };
-
-      saveStudentSession(updatedStudent);
-      setStudent(updatedStudent);
+      const { hasVoted, votedTitles: savedTitles } = await response.json();
+      setStudent((current) => ({ ...current, hasVoted, votedTitles: savedTitles }));
 
       showAlert("success", `Vote successfully cast for ${candidate.name} in ${category}!`);
       showSparkles(candidate.id, category);
@@ -225,10 +205,14 @@ function Boy() {
       celebrationTimer.current = window.setTimeout(() => setCelebration(null), 2400);
     } catch (err) {
       showAlert("error", err.message || "Could not save vote");
+    } finally {
+      voteInProgress.current = false;
+      setSubmitting(false);
     }
   };
 
   const confirmVote = (candidate, category) => {
+    if (voteInProgress.current) return;
     const confirmed = window.confirm(
       `Vote for ${candidate.name} in ${category}? You cannot change this vote after submitting.`
     );
@@ -268,15 +252,16 @@ function Boy() {
         </div>
 
         <button className="header-back" type="button" aria-label="Go back" onClick={goBack}>
-          <Icon name="back" />
+          <svg className="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m15 18-6-6 6-6" />
+          </svg>
         </button>
       </header>
 
       <main className="page-content">
         <section className="page-heading">
-          <span className="page-kicker">Student ballot · Male division</span>
-          <h1>Boy Candidates</h1>
-          <p>Vote for the freshers who best represent King, Smart, and Popular.</p>
+          <span className="page-kicker">Student ballot · {label} division</span>
+          <h1>{heading}</h1>
 
           <div className="heading-badges-row">
             {student && (
@@ -309,15 +294,13 @@ function Boy() {
 
         <section className="candidates-grid">
           {loading ? (
-            <p style={{ color: "#ffe6a3", textAlign: "center", gridColumn: "1 / -1" }}>Loading male candidates...</p>
-          ) : candidatesList.length === 0 ? (
-            <p style={{ color: "#ffe6a3", textAlign: "center", gridColumn: "1 / -1" }}>No male candidates found in the database.</p>
+            <p className="ballot-status" role="status">Loading candidates…</p>
+          ) : loadError ? (
+            <p className="ballot-status" role="alert">{loadError}</p>
+          ) : candidates.length === 0 ? (
+            <p className="ballot-status">No {division} candidates found.</p>
           ) : (
-            candidatesList.map((candidate, idx) => {
-              const titleList = (candidate.titles && candidate.titles.length > 0)
-                ? candidate.titles
-                : (titlesList.length > 0 ? titlesList : [candidate.titleName || candidate.category || "King"]);
-
+            candidates.map((candidate, idx) => {
               return (
                 <article className="candidate-card" key={candidate.id || idx}>
                   {celebration?.candidateId === candidate.id && (
@@ -338,15 +321,11 @@ function Boy() {
                   </div>
 
                   <div className="single-vote-box" style={{ width: "100%", display: "grid", gap: "10px" }}>
-                    {titleList.map((category) => {
+                    {(candidate.titles || []).map((category) => {
                       const sparkleKey = candidate.id + "-" + category;
                       const isSparkling = activeSparkle.key === sparkleKey;
-                      const isCategoryVoted = student?.votedTitles?.some(
-                        (t) => t.toLowerCase() === category.toLowerCase()
-                      );
-                      const isSelected = isCategoryVoted;
-                      const buttonDisabled = Boolean(isCategoryVoted || isVotingClosed);
-                      const buttonText = isCategoryVoted
+                      const isSelected = votedTitles.has(category.toLowerCase());
+                      const buttonText = isSelected
                         ? `VOTED FOR ${category.toUpperCase()}`
                         : isVotingClosed
                           ? `VOTING CLOSED`
@@ -356,7 +335,7 @@ function Boy() {
                         <button
                           key={`${candidate.id}-${category}`}
                           type="button"
-                          disabled={buttonDisabled}
+                          disabled={isSelected || isVotingClosed || submitting}
                           className={`category-tile ${isSelected ? "selected" : ""} ${
                             isSparkling ? "twinkle-pop" : ""
                           } ${isVotingClosed && !isSelected ? "voting-ended-btn" : ""}`}
@@ -379,4 +358,4 @@ function Boy() {
     </div>
   );
 }
-export default Boy;
+export default StudentBallot;

@@ -86,7 +86,6 @@ input {
 }
 
 .header-title h3 {
-  margin: 0;
   color: ivory;
   font-size: clamp(17px, 2.4vw, 27px);
   line-height: 1.12;
@@ -158,6 +157,12 @@ input {
 }
 
 /* Heading design */
+
+.ballot-status {
+  color: #ffe6a3;
+  text-align: center;
+  grid-column: 1 / -1;
+}
 
 .page-heading {
   position: relative;
@@ -563,13 +568,13 @@ input {
 
   .page-heading h1 {
     margin-bottom: 10px;
-    font-size: clamp(42px, 14vw, 58px);
+    font-size: clamp(38px, 7vw, 75px) !important;
   }
 
   .page-heading p {
     width: min(94%, 520px);
     margin: auto;
-    font-size: clamp(12px, 3.5vw, 16px);
+    font-size: clamp(5px, 3.5vw, 11.7px) !important;
   }
 
   .candidates-grid {
@@ -663,19 +668,9 @@ input {
 }
 
 /* Voting UX polish */
-.candidate-card {
-  transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease;
-}
-.candidate-card:hover {
-  transform: translateY(-6px);
-  border-color: rgba(255, 217, 120, .78);
-  box-shadow: 0 22px 42px rgba(0, 0, 0, .42), 0 0 24px rgba(229, 163, 50, .16);
-}
-.category-tile {
-  min-height: 52px;
-  letter-spacing: .08em;
-  transition: transform .2s ease, filter .2s ease, box-shadow .2s ease;
-}
+.candidate-card { transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; }
+.candidate-card:hover { transform: translateY(-6px); border-color: rgba(255, 217, 120, .78); box-shadow: 0 22px 42px rgba(0, 0, 0, .42), 0 0 24px rgba(229, 163, 50, .16); }
+.category-tile { min-height: 52px; letter-spacing: .08em; transition: transform .2s ease, filter .2s ease, box-shadow .2s ease; }
 .category-tile:hover:not(:disabled) { filter: brightness(1.12); transform: translateY(-2px); box-shadow: 0 10px 22px rgba(229, 163, 50, .22); }
 .category-tile:focus-visible, .header-back:focus-visible { outline: 3px solid #7dd3fc; outline-offset: 3px; }
 .student-pill { box-shadow: 0 8px 24px rgba(0, 0, 0, .2); }
@@ -848,15 +843,16 @@ input {
 }
 
 .page-heading h1 {
-  margin-bottom: 10px;
-    font-size: clamp(38px, 7vw, 75px) !important;
+  margin: 6px 0 10px;
+  font-size: clamp(50px, 7vw, 78px);
+  line-height: 1;
 }
 
-.page-heading p {
+.page-heading > p {
   max-width: 620px;
   margin: 0 auto;
   color: #cbd5eb;
-  font-size: clamp(5px, 3.5vw, 11.7px) !important;
+  font-size: clamp(15px, 1.7vw, 19px);
 }
 
 .page-kicker {
@@ -1148,7 +1144,7 @@ input {
     padding-right: 48px;
   }
 
-  .header-title  h3 {
+  .header-title h3 {
     font-size: 13px;
     letter-spacing: 1.2px;
   }
@@ -1256,7 +1252,7 @@ input {
 
   .page-heading h1 {
     margin: 5px 0 8px;
-    font-size: clamp(38px, 14vw, 60px);
+    font-size: clamp(43px, 14vw, 60px);
   }
 
   .page-heading > p {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { fetchCurrentStudent, logoutStudent } from "../utils/studentSession";
-import { fetchVotingTime, formatRemainingTime } from "../utils/votingTime";
+import { fetchVotingTime, useVotingCountdown } from "../utils/votingTime";
 import "./Home.css";
 
 // Importing images from pages/img/
@@ -14,53 +14,55 @@ function Home() {
     const [student, setStudent] = useState(null);
     const [loading, setLoading] = useState(true);
     const [showLogoutWarning, setShowLogoutWarning] = useState(false);
-    const [votingSchedule, setVotingSchedule] = useState({ deadline: "", isClosed: false });
-    const [countdown, setCountdown] = useState(null);
+    const [votingSchedule, setVotingSchedule] = useState(null);
+    const [sessionError, setSessionError] = useState("");
+    const [logoutError, setLogoutError] = useState("");
+    const { countdown, isVotingClosed } = useVotingCountdown(votingSchedule);
 
     useEffect(() => {
-        async function checkSession() {
-            const [currentStudent, timeData] = await Promise.all([
-                fetchCurrentStudent(),
-                fetchVotingTime()
-            ]);
-            if (!currentStudent) {
-                navigate("/welcome");
-                return;
-            }
-            setStudent(currentStudent);
-            if (timeData) {
-                setVotingSchedule(timeData);
-                if (timeData.deadline) {
-                    setCountdown(formatRemainingTime(timeData.deadline));
-                }
-            }
-            setLoading(false);
-        }
-        checkSession();
+        let active = true;
+        fetchCurrentStudent()
+            .then((currentStudent) => {
+                if (!active) return;
+                if (currentStudent) setStudent(currentStudent);
+                else navigate("/welcome", { replace: true });
+            })
+            .catch(() => {
+                if (active) setSessionError("Could not load your session. Please refresh to try again.");
+            })
+            .finally(() => {
+                if (active) setLoading(false);
+            });
+
+        fetchVotingTime()
+            .then((schedule) => {
+                if (active) setVotingSchedule(schedule);
+            })
+            .catch(() => {
+                // The ballot remains available when the countdown cannot be loaded.
+            });
+
+        return () => {
+            active = false;
+        };
     }, [navigate]);
 
-    useEffect(() => {
-        if (!votingSchedule?.deadline) return;
-        const interval = setInterval(() => {
-            const remaining = formatRemainingTime(votingSchedule.deadline);
-            setCountdown(remaining);
-        }, 1000);
-        return () => clearInterval(interval);
-    }, [votingSchedule]);
-
-    const isVotingClosed = Boolean(
-        votingSchedule?.votingClosed || votingSchedule?.isClosed || (countdown && countdown.expired)
-    );
-
     const handleLogout = async () => {
-        await logoutStudent();
-        navigate("/welcome");
+        setLogoutError("");
+        try {
+            await logoutStudent();
+            navigate("/welcome", { replace: true });
+        } catch {
+            setLogoutError("Could not log out. Please try again.");
+        }
     };
 
-    if (loading) {
+    if (loading || !student) {
         return (
             <div className="app-container" style={{ display: "grid", placeItems: "center" }}>
-                <p style={{ color: "#D4AF37", fontSize: "18px" }}>Loading student session...</p>
+                <p role={sessionError ? "alert" : "status"} style={{ color: "#D4AF37", fontSize: "18px" }}>
+                    {sessionError || "Loading student session…"}
+                </p>
             </div>
         );
     }
@@ -138,6 +140,7 @@ function Home() {
                                     You will need to verify your account again before returning to the voting page.
                                 </p>
                             </div>
+                            {logoutError && <p role="alert">{logoutError}</p>}
                             <div className="logout-warning-actions">
                                 <button type="button" className="logout-cancel-button" onClick={() => setShowLogoutWarning(false)}>
                                     Stay signed in

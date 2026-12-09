@@ -7,8 +7,7 @@ import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Welcome from "./pages/Welcome";
-import Boy from "./pages/Boy";
-import Girl from "./pages/Girl";
+import StudentBallot from "./pages/StudentBallot";
 import About from "./pages/About";
 import Result from "./pages/Result";
 import TeacherVotePage from "./pages/TeacherVotePage";
@@ -34,11 +33,11 @@ function AppContent() {
                 <Route path="/home" element={<Home />} />
                 <Route path="/student" element={<Home />} />
 
-                <Route path="/boy" element={<Boy voterType="student" />} />
-                <Route path="/student/boy" element={<Boy voterType="student" />} />
+                <Route path="/boy" element={<StudentBallot key="male" division="male" />} />
+                <Route path="/student/boy" element={<StudentBallot key="male" division="male" />} />
 
-                <Route path="/girl" element={<Girl voterType="student" />} />
-                <Route path="/student/girl" element={<Girl voterType="student" />} />
+                <Route path="/girl" element={<StudentBallot key="female" division="female" />} />
+                <Route path="/student/girl" element={<StudentBallot key="female" division="female" />} />
 
                 <Route path="/result" element={<Result />} />
                 <Route path="/student/result" element={<Result />} />

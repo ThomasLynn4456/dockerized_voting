@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { fetchCurrentStudent, saveStudentSession } from "../utils/studentSession";
-import { fetchVotingTime, formatRemainingTime } from "../utils/votingTime";
+import { fetchCurrentStudent } from "../utils/studentSession";
+import { fetchVotingTime, useVotingCountdown } from "../utils/votingTime";
 import "./Welcome.css";
 
 import logo from "./img/logo.png";
@@ -66,27 +66,16 @@ function Welcome() {
   const [telegramConnected, setTelegramConnected] = useState(() => Boolean(loadWelcomeDraft().telegramChatId));
   const [votingSchedule, setVotingSchedule] = useState({ deadline: "", isClosed: false, votingClosed: false });
   const [scheduleError, setScheduleError] = useState("");
-  const [countdown, setCountdown] = useState(null);
+  const { countdown, isVotingClosed } = useVotingCountdown(votingSchedule);
 
   useEffect(() => {
     fetchVotingTime()
       .then((schedule) => {
         setVotingSchedule(schedule);
         setScheduleError("");
-        setCountdown(schedule.deadline ? formatRemainingTime(schedule.deadline) : null);
       })
       .catch((error) => setScheduleError(error.message || "Unable to load voting schedule."));
   }, []);
-
-  useEffect(() => {
-    if (!votingSchedule.deadline) return undefined;
-    const timer = window.setInterval(() => {
-      setCountdown(formatRemainingTime(votingSchedule.deadline));
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [votingSchedule.deadline]);
-
-  const isVotingClosed = Boolean(votingSchedule.votingClosed || votingSchedule.isClosed || countdown?.expired);
 
   useEffect(() => {
     try {
@@ -109,13 +98,17 @@ function Welcome() {
   }, [telegramLink, telegramConnected]);
 
   useEffect(() => {
-    async function checkExistingSession() {
-      const student = await fetchCurrentStudent();
-      if (student && student.verified) {
-        navigate("/home");
-      }
-    }
-    checkExistingSession();
+    let active = true;
+    fetchCurrentStudent()
+      .then((student) => {
+        if (active && student) navigate("/home", { replace: true });
+      })
+      .catch(() => {
+        // Keep the sign-in form available if the session check fails.
+      });
+    return () => {
+      active = false;
+    };
   }, [navigate]);
 
   useEffect(() => {
@@ -266,14 +259,6 @@ function Welcome() {
         } catch {
           // The completed login does not depend on draft cleanup.
         }
-        saveStudentSession({
-          id: data.voterId,
-          username: data.username || formData.username.trim(),
-          major: formData.major.trim(),
-          phoneNumber: phoneNumber,
-          verified: true,
-          hasVoted: false,
-        });
         navigate("/home");
       } else {
         setOtpRequested(true);

@@ -25,6 +25,7 @@ import com.voting.Gp3.TitleCandidate;
 import com.voting.Gp3.Voter;
 import com.voting.Gp3.entity.ElectionSetting;
 import com.voting.Gp3.entity.PublishedTitleResult;
+import com.voting.Gp3.entity.TeacherVoteToken;
 import com.voting.Gp3.repository.CandidateRepository;
 import com.voting.Gp3.repository.PublishedTitleResultRepository;
 import com.voting.Gp3.repository.TitleCandidateRepository;
@@ -423,54 +424,20 @@ public class TitleController {
             @PathVariable Long candidateId,
             HttpSession session
     ) {
-        Object tokenObj = session.getAttribute("verifiedTeacherToken");
-        String token = tokenObj == null ? null : tokenObj.toString();
-
-        if (!teacherVoteTokenService.isValid(token)) {
-            return ResponseEntity
-                    .status(HttpStatus.UNAUTHORIZED)
-                    .body("Teacher token verification is required");
-        }
-
-        Title title = titleRepository.findByNameIgnoreCase(name).orElse(null);
-        if (title == null) {
-            return ResponseEntity.notFound().build();
-        }
-
-        String titleKey = normalizeTitleKey(title.getName());
-        if (teacherVoteTokenService.getVotedTitles(token).contains(titleKey)) {
-            return ResponseEntity
-                    .status(HttpStatus.CONFLICT)
-                    .body("This teacher has already voted in title: " + title.getName());
-        }
-
-        int voteCount;
-        try {
-            voteCount = titleTableService.vote(title, candidateId, "teacher");
-        } catch (IllegalArgumentException ex) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ex.getMessage());
-        }
-        teacherVoteTokenService.markVote(token, titleKey);
-
-        return ResponseEntity.ok(Map.of(
-                "voteCount", voteCount,
-                "votedTitles", teacherVoteTokenService.getVotedTitles(token)
-        ));
+        return recordTeacherVote(name, candidateId, session);
     }
 
     @PutMapping("/teacher/{name}/voteAll")
     @Transactional
-    public ResponseEntity<?> teacherVoteAll(
-            @PathVariable String name,
-            HttpSession session
-    ) {
-        Object tokenObj = session.getAttribute("verifiedTeacherToken");
-        String token = tokenObj == null ? null : tokenObj.toString();
+    public ResponseEntity<?> teacherVoteAll(@PathVariable String name, HttpSession session) {
+        return recordTeacherVote(name, null, session);
+    }
 
-        if (!teacherVoteTokenService.isValid(token)) {
-            return ResponseEntity
-                    .status(HttpStatus.UNAUTHORIZED)
-                    .body("Teacher token verification is required");
+    private ResponseEntity<?> recordTeacherVote(String name, Long candidateId, HttpSession session) {
+        String sessionToken = (String) session.getAttribute("verifiedTeacherToken");
+        TeacherVoteToken token = teacherVoteTokenService.lockValidToken(sessionToken).orElse(null);
+        if (token == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Teacher token verification is required");
         }
 
         Title title = titleRepository.findByNameIgnoreCase(name).orElse(null);
@@ -480,19 +447,24 @@ public class TitleController {
 
         String titleKey = normalizeTitleKey(title.getName());
         if (teacherVoteTokenService.getVotedTitles(token).contains(titleKey)) {
-            return ResponseEntity
-                    .status(HttpStatus.CONFLICT)
-                    .body("This teacher has already performed a vote-all in title: " + title.getName());
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body("This teacher has already voted in title: " + title.getName());
         }
 
-        titleTableService.teacherVoteAllCandidates(title);
-        teacherVoteTokenService.markVote(token, titleKey);
+        Map<String, Object> result = new java.util.HashMap<>();
+        if (candidateId == null) {
+            titleTableService.teacherVoteAllCandidates(title);
+            result.put("message", "Teacher votes added for all candidates in title: " + title.getName());
+        } else {
+            try {
+                result.put("voteCount", titleTableService.vote(title, candidateId, "teacher"));
+            } catch (IllegalArgumentException ex) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ex.getMessage());
+            }
+        }
 
-        return ResponseEntity.ok(Map.of(
-                "message", "Teacher votes added for all candidates in title: " + title.getName(),
-                "votedTitles", teacherVoteTokenService.getVotedTitles(token)
-        ));
+        teacherVoteTokenService.recordVote(token, titleKey);
+        result.put("votedTitles", teacherVoteTokenService.getVotedTitles(token));
+        return ResponseEntity.ok(result);
     }
-
-    // (Reset endpoints removed — student/teacher vote reset removed by user request)
 }

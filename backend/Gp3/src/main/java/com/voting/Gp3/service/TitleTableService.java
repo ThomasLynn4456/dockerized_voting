@@ -4,15 +4,19 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.voting.Gp3.Candidate;
 import com.voting.Gp3.Title;
 import com.voting.Gp3.repository.TitleRepository;
 
 @Service
-public class TitleTableService {
+public class TitleTableService implements ApplicationRunner {
     private final JdbcTemplate jdbcTemplate;
     private final TitleRepository titleRepository;
 
@@ -31,6 +35,26 @@ public class TitleTableService {
         return "`" + tableName(title.getName()) + "`";
     }
 
+    @Override
+    public void run(ApplicationArguments args) {
+        for (Title title : titleRepository.findAll()) {
+            List<String> columns = jdbcTemplate.queryForList(
+                    "SELECT LOWER(column_name) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ?",
+                    String.class, tableName(title.getName()));
+            if (columns.isEmpty()) {
+                createTable(title);
+                jdbcTemplate.update(
+                        "INSERT INTO " + quotedTable(title) + " (candidate_id, no, name) "
+                                + "SELECT id, no, name FROM candidates WHERE LOWER(gender) = LOWER(?) AND no IS NOT NULL",
+                        title.getGender());
+            } else {
+                addVoteColumnsIfNeeded(title, columns);
+            }
+        }
+    }
+
+    // MySQL implicitly commits DDL. Use a separate connection when called during a write.
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void createTable(Title title) {
         String table = quotedTable(title);
         jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS " + table + " ("
@@ -43,20 +67,15 @@ public class TitleTableService {
             + "CONSTRAINT fk_" + tableName(title.getName()) + "_candidate "
             + "FOREIGN KEY (candidate_id) REFERENCES candidates(id) ON DELETE CASCADE"
             + ") ENGINE=InnoDB");
-        addVoteColumnsIfNeeded(title);
     }
 
-    private void addVoteColumnsIfNeeded(Title title) {
+    private void addVoteColumnsIfNeeded(Title title, List<String> columns) {
         String table = quotedTable(title);
-        try {
+        if (!columns.contains("student_votes")) {
             jdbcTemplate.execute("ALTER TABLE " + table + " ADD COLUMN student_votes INT NOT NULL DEFAULT 0");
-        } catch (org.springframework.dao.DataAccessException ignored) {
-            // The column already exists on databases created after this change.
         }
-        try {
+        if (!columns.contains("teacher_votes")) {
             jdbcTemplate.execute("ALTER TABLE " + table + " ADD COLUMN teacher_votes INT NOT NULL DEFAULT 0");
-        } catch (org.springframework.dao.DataAccessException ignored) {
-            // The column already exists on databases created after this change.
         }
     }
 
@@ -65,7 +84,6 @@ public class TitleTableService {
     }
 
     public void addCandidate(Title title, Candidate candidate) {
-        createTable(title);
         jdbcTemplate.update("INSERT INTO " + quotedTable(title) + " (candidate_id, no, name) VALUES (?, ?, ?) "
             + "ON DUPLICATE KEY UPDATE no = VALUES(no), name = VALUES(name)",
             candidate.getId(), candidate.getNo(), candidate.getName());
@@ -76,7 +94,6 @@ public class TitleTableService {
     }
 
     public List<Map<String, Object>> rows(Title title) {
-        createTable(title);
         return jdbcTemplate.queryForList(
             "SELECT candidate_id, no, name, student_votes, teacher_votes, (student_votes + teacher_votes) AS votes FROM "
                 + quotedTable(title) + " ORDER BY no"
@@ -105,7 +122,6 @@ public class TitleTableService {
             return Map.of("student", 0, "teacher", 0, "total", 0);
         }
 
-        createTable(title);
         String table = quotedTable(title);
         Integer student = jdbcTemplate.queryForObject(
             "SELECT COALESCE(SUM(student_votes), 0) FROM " + table,
@@ -144,17 +160,14 @@ public class TitleTableService {
     }
 
     public void teacherVoteAllCandidates(Title title) {
-        createTable(title);
         jdbcTemplate.update("UPDATE " + quotedTable(title) + " SET teacher_votes = teacher_votes + 1");
     }
 
     public void resetTeacherVotes(Title title) {
-        createTable(title);
         jdbcTemplate.update("UPDATE " + quotedTable(title) + " SET teacher_votes = 0");
     }
 
     public void resetStudentVotes(Title title) {
-        createTable(title);
         jdbcTemplate.update("UPDATE " + quotedTable(title) + " SET student_votes = 0");
     }
 
@@ -170,10 +183,4 @@ public class TitleTableService {
         }
     }
 
-    public void resequence(Title title) {
-        int number = 1;
-        for (Map<String, Object> row : rows(title)) {
-            jdbcTemplate.update("UPDATE " + quotedTable(title) + " SET no = ? WHERE candidate_id = ?", number++, row.get("candidate_id"));
-        }
-    }
 }

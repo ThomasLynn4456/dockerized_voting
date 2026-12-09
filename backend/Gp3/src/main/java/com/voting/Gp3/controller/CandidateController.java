@@ -4,9 +4,12 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
@@ -14,7 +17,10 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -45,6 +51,7 @@ public class CandidateController {
     private final TitleCandidateRepository titleCandidateRepository;
     private final TitleTableService titleTableService;
     private final CandidateImageRepository candidateImageRepository;
+    private final TransactionTemplate candidateCreationTransaction;
 
     public CandidateController(CandidateRepository candidateRepository, ImageStorageService imageStorageService) {
         this(candidateRepository, imageStorageService, null, null, null, null);
@@ -61,16 +68,25 @@ public class CandidateController {
         this(candidateRepository, imageStorageService, titleRepository, titleCandidateRepository, titleTableService, null);
     }
 
-    @Autowired
     public CandidateController(CandidateRepository candidateRepository, ImageStorageService imageStorageService,
                                TitleRepository titleRepository, TitleCandidateRepository titleCandidateRepository,
                                TitleTableService titleTableService, CandidateImageRepository candidateImageRepository) {
+        this(candidateRepository, imageStorageService, titleRepository, titleCandidateRepository,
+                titleTableService, candidateImageRepository, null);
+    }
+
+    @Autowired
+    public CandidateController(CandidateRepository candidateRepository, ImageStorageService imageStorageService,
+                               TitleRepository titleRepository, TitleCandidateRepository titleCandidateRepository,
+                               TitleTableService titleTableService, CandidateImageRepository candidateImageRepository,
+                               PlatformTransactionManager transactionManager) {
         this.candidateRepository = candidateRepository;
         this.imageStorageService = imageStorageService;
         this.titleRepository = titleRepository;
         this.titleCandidateRepository = titleCandidateRepository;
         this.titleTableService = titleTableService;
         this.candidateImageRepository = candidateImageRepository;
+        this.candidateCreationTransaction = transactionManager == null ? null : new TransactionTemplate(transactionManager);
     }
 
     private List<String> getCategoriesForGender(String gender) {
@@ -125,28 +141,18 @@ public class CandidateController {
         if (titleTableService != null) {
             List<Title> allTitles = titleRepository.findAll();
             for (Candidate candidate : candidateRepository.findAll()) {
-                Candidate existing = candidateMap.computeIfAbsent(candidate.getId(), id -> copyCandidate(candidate));
+                Candidate existing = copyCandidate(candidate);
                 addGallery(existing);
-                for (Title title : allTitles) {
-                    if (title.getGender() != null && candidate.getGender() != null
-                            && title.getGender().equalsIgnoreCase(candidate.getGender())) {
-                        titleTableService.createTable(title);
-                        titleTableService.addCandidate(title, candidate);
-                    }
-                }
+                candidateMap.put(candidate.getId(), existing);
             }
 
             for (Title title : allTitles) {
                 for (var row : titleTableService.rows(title)) {
                     Long candidateId = ((Number) row.get("candidate_id")).longValue();
-                    Candidate candidate = candidateRepository.findById(candidateId).orElse(null);
-                    if (candidate == null) continue;
+                    Candidate existing = candidateMap.get(candidateId);
+                    if (existing == null) continue;
 
-                    Candidate existing = candidateMap.computeIfAbsent(candidateId, id -> copyCandidate(candidate));
-                    addGallery(existing);
-                    if (!existing.getTitles().contains(title.getName())) {
-                        existing.getTitles().add(title.getName());
-                    }
+                    existing.getTitles().add(title.getName());
                     Number votesNum = (Number) row.get("votes");
                     Number studentVotesNum = (Number) row.get("student_votes");
                     Number teacherVotesNum = (Number) row.get("teacher_votes");
@@ -265,7 +271,7 @@ public class CandidateController {
     }
 
     @PostMapping("/candidates")
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ResponseEntity<?> createCandidate(@RequestBody Candidate candidate) {
         if (candidate.getName() == null || candidate.getName().isBlank()) {
             return ResponseEntity.badRequest().body("Candidate name is required.");
@@ -320,6 +326,31 @@ public class CandidateController {
     }
 
     private ResponseEntity<?> createPhysicalTableCandidate(Candidate candidate, List<String> categories) {
+        List<Title> selectedTitles = new ArrayList<>();
+        Set<String> seenCategories = new HashSet<>();
+        for (String categoryName : categories) {
+            if (!seenCategories.add(categoryName.toLowerCase(Locale.ROOT))) continue;
+            Title title = titleRepository.findByNameIgnoreCase(categoryName).orElseGet(() -> {
+                Title newTitle = new Title();
+                newTitle.setName(categoryName);
+                newTitle.setGender(candidate.getGender());
+                titleTableService.createTable(newTitle);
+                return newTitle;
+            });
+            if (title.getGender() != null && title.getGender().equalsIgnoreCase(candidate.getGender())) {
+                selectedTitles.add(title);
+            }
+        }
+        if (selectedTitles.isEmpty()) {
+            return ResponseEntity.badRequest().body("Select at least one title for the candidate's division.");
+        }
+
+        // Provision the tables before the write begins so MySQL can see them in its transaction snapshot.
+        if (candidateCreationTransaction == null) return savePhysicalTableCandidate(candidate, selectedTitles);
+        return candidateCreationTransaction.execute(status -> savePhysicalTableCandidate(candidate, selectedTitles));
+    }
+
+    private ResponseEntity<?> savePhysicalTableCandidate(Candidate candidate, List<Title> selectedTitles) {
         String storedPhoto = saveCandidateImageIfNeeded(candidate.getPhoto());
         Candidate newCandidate = new Candidate();
         newCandidate.setNo(candidate.getNo());
@@ -330,21 +361,10 @@ public class CandidateController {
         newCandidate.setTalent(candidate.getTalent());
         newCandidate.setBio(candidate.getBio());
         newCandidate.setPhoto(storedPhoto);
-        final Candidate savedCandidate = candidateRepository.save(newCandidate);
-
-        for (String categoryName : categories) {
-            Title title = titleRepository.findByNameIgnoreCase(categoryName).orElseGet(() -> {
-                Title newTitle = new Title();
-                newTitle.setName(categoryName);
-                newTitle.setGender(savedCandidate.getGender());
-                return titleRepository.save(newTitle);
-            });
-
-            titleTableService.createTable(title);
-
-            if (title.getGender() != null && title.getGender().equalsIgnoreCase(savedCandidate.getGender())) {
-                titleTableService.addCandidate(title, savedCandidate);
-            }
+        Candidate savedCandidate = candidateRepository.save(newCandidate);
+        for (Title title : selectedTitles) {
+            Title savedTitle = title.getId() == null ? titleRepository.save(title) : title;
+            titleTableService.addCandidate(savedTitle, savedCandidate);
         }
         return ResponseEntity.status(HttpStatus.CREATED).body(getPhysicalTableLinks(savedCandidate));
     }
@@ -489,12 +509,10 @@ public class CandidateController {
                 boolean categoryRequested = requestedCategories.stream().anyMatch(c -> c.equalsIgnoreCase(title.getName()));
 
                 if (genderMatches && categoryRequested) {
-                    titleTableService.createTable(title);
                     titleTableService.addCandidate(title, existing);
                 } else {
                     titleTableService.removeCandidate(title, id);
                 }
-                titleTableService.resequence(title);
             }
 
             if (storedPhoto != null && !storedPhoto.equals(oldPhoto) && oldPhoto != null && oldPhoto.contains("candidates_images/")) {

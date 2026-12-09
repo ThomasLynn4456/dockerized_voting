@@ -1,8 +1,10 @@
 package com.voting.Gp3.controller;
 
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -46,8 +48,9 @@ public class TeacherTokenController {
     @PostMapping("/verify")
     public ResponseEntity<?> verifyToken(@RequestBody Map<String, String> payload, HttpSession session) {
         String token = payload == null ? null : payload.get("token");
+        TeacherVoteToken record = teacherVoteTokenService.findValidToken(token).orElse(null);
 
-        if (!teacherVoteTokenService.isValid(token)) {
+        if (record == null) {
             return ResponseEntity
                     .status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", "Invalid or expired teacher token"));
@@ -58,17 +61,17 @@ public class TeacherTokenController {
         return ResponseEntity.ok(Map.of(
                 "message", "Teacher voting session started",
                 "token", token,
-                "expiresAt", teacherVoteTokenService.getExpiry(token).toString(),
-                "votedTitles", teacherVoteTokenService.getVotedTitles(token)
+                "expiresAt", record.getExpiresAt().toString(),
+                "votedTitles", teacherVoteTokenService.getVotedTitles(record)
         ));
     }
 
     @GetMapping("/status")
     public ResponseEntity<?> getStatus(HttpSession session) {
-        Object tokenObj = session.getAttribute("verifiedTeacherToken");
-        String token = tokenObj == null ? null : tokenObj.toString();
+        String token = (String) session.getAttribute("verifiedTeacherToken");
+        TeacherVoteToken record = teacherVoteTokenService.findValidToken(token).orElse(null);
 
-        if (!teacherVoteTokenService.isValid(token)) {
+        if (record == null) {
             return ResponseEntity
                     .status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", "Teacher token missing or expired"));
@@ -76,8 +79,8 @@ public class TeacherTokenController {
 
         return ResponseEntity.ok(Map.of(
                 "token", token,
-                "expiresAt", teacherVoteTokenService.getExpiry(token).toString(),
-                "votedTitles", teacherVoteTokenService.getVotedTitles(token)
+                "expiresAt", record.getExpiresAt().toString(),
+                "votedTitles", teacherVoteTokenService.getVotedTitles(record)
         ));
     }
 
@@ -85,16 +88,19 @@ public class TeacherTokenController {
     public ResponseEntity<List<Map<String, Object>>> listTokens() {
         List<Map<String, Object>> payload = new java.util.ArrayList<>();
 
+        Instant now = Instant.now();
         for (TeacherVoteToken token : teacherVoteTokenService.findAll()) {
+            Set<String> votedTitles = teacherVoteTokenService.getVotedTitles(token);
             Map<String, Object> item = new HashMap<>();
             item.put("id", token.getId());
             item.put("token", token.getToken());
             item.put("createdAt", token.getCreatedAt().toString());
             item.put("expiresAt", token.getExpiresAt().toString());
             item.put("active", token.isActive());
-            item.put("used", token.isUsed());
+            item.put("used", token.isUsed() || !votedTitles.isEmpty());
             item.put("teacherName", token.getTeacherName());
-            item.put("votedTitles", teacherVoteTokenService.getVotedTitles(token.getToken()));
+            boolean valid = token.isActive() && token.getExpiresAt().isAfter(now);
+            item.put("votedTitles", valid ? votedTitles : Set.of());
             payload.add(item);
         }
 
