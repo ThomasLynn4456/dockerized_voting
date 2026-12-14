@@ -1,5 +1,10 @@
+import apiFetch from "../services/apiFetch";
+import CategoryVoteTables from "../components/CategoryVoteTables";
 import { useEffect, useMemo, useRef, useState } from "react";
-import QRCode from "qrcode";
+import { buildDashboardResults } from "../utils/dashboardResults";
+import brandLogo from "./img/logo1.png";
+import DashboardIcon from "../components/DashboardIcon";
+import TeacherAccess from "../components/TeacherAccess";
 import "./Dashboard.css";
 import { getVoteRatio, setVoteRatio } from "../utils/voteStore";
 import { fetchVotingTime, saveVotingTime, useVotingCountdown } from "../utils/votingTime";
@@ -10,6 +15,8 @@ const TITLES_API_URL = "/api/titles";
 
 function Dashboard() {
     const [candidates, setCandidates] = useState([]);
+    const [candidateSearch, setCandidateSearch] = useState("");
+    const [isSavingCandidate, setIsSavingCandidate] = useState(false);
     const [voteRatio, setVoteRatioState] = useState(getVoteRatio());
     const photoInputRef = useRef(null);
     const galleryInputRef = useRef(null);
@@ -27,33 +34,35 @@ function Dashboard() {
     const [isTitleDialogOpen, setIsTitleDialogOpen] = useState(false);
     const [newTitle, setNewTitle] = useState({ name: "", gender: "Male" });
     const [editingId, setEditingId] = useState(null);
+    const candidateDialog = useRef(null);
     const [isCandidateModalOpen, setIsCandidateModalOpen] = useState(false);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [candidateFormError, setCandidateFormError] = useState("");
-    const [candidateFormSuccess, setCandidateFormSuccess] = useState("");
     const [successMessage, setSuccessMessage] = useState("");
     const [selectedFileName, setSelectedFileName] = useState("");
     const [galleryImages, setGalleryImages] = useState([]);
-    const [teacherToken, setTeacherToken] = useState("");
-    const [teacherQrCode, setTeacherQrCode] = useState("");
-    const [teacherTokenExpiresAt, setTeacherTokenExpiresAt] = useState("");
-    const [teacherTokenCount, setTeacherTokenCount] = useState(0);
     const [teacherTokenHistory, setTeacherTokenHistory] = useState([]);
-    const [teacherTokenQrPreviews, setTeacherTokenQrPreviews] = useState({});
-    const [isGeneratingTeacherToken, setIsGeneratingTeacherToken] = useState(false);
+    const teacherTokenRequest = useRef(0);
     const [backendVoteTotals, setBackendVoteTotals] = useState({ student: 0, teacher: 0, total: 0 });
     const [resultLeaders, setResultLeaders] = useState([]);
     const [isRefreshing, setIsRefreshing] = useState(false);
-    const [votingSchedule, setVotingSchedule] = useState({ deadline: "", isClosed: false, votingClosed: false });
+    const [votingSchedule, setVotingSchedule] = useState(null);
     const [deadlineInput, setDeadlineInput] = useState("");
     const [isSavingSchedule, setIsSavingSchedule] = useState(false);
     const { countdown: timerCountdown, isVotingClosed } = useVotingCountdown(votingSchedule);
     const [activePanel, setActivePanel] = useState("overview");
 
+    useEffect(() => {
+        if (!isCandidateModalOpen) return;
+        const dialog = candidateDialog.current;
+        dialog.showModal();
+        return () => dialog.close();
+    }, [isCandidateModalOpen]);
+
     const loadCandidates = async () => {
         try {
-            const response = await fetch(API_URL);
+            const response = await apiFetch(API_URL);
 
             if (!response.ok) {
                 throw new Error("Unable to load candidates");
@@ -61,7 +70,6 @@ function Dashboard() {
 
             const data = await response.json();
             setCandidates(data);
-            setError("");
         } catch (loadError) {
             setError(loadError.message || "Failed to load candidates.");
         } finally {
@@ -81,8 +89,9 @@ function Dashboard() {
             } else {
                 setDeadlineInput("");
             }
-        } catch (e) {
-            console.error(e);
+        } catch {
+            setVotingSchedule(null);
+            setError("Unable to load the voting schedule.");
         }
     };
 
@@ -142,7 +151,7 @@ function Dashboard() {
     };
 
     const handlePresetTime = (minutes) => {
-        const target = new Date(Date.now() + minutes * 60 * 1000);
+        const target = new Date(Date.now() + (votingSchedule?.serverTimeOffset || 0) + minutes * 60 * 1000);
         const pad = (n) => String(n).padStart(2, "0");
         const localIso = `${target.getFullYear()}-${pad(target.getMonth() + 1)}-${pad(target.getDate())}T${pad(target.getHours())}:${pad(target.getMinutes())}`;
         setDeadlineInput(localIso);
@@ -151,7 +160,7 @@ function Dashboard() {
 
     const loadVoteSummary = async () => {
         try {
-            const response = await fetch(`${TITLES_API_URL}/summary`);
+            const response = await apiFetch(`${TITLES_API_URL}/summary`);
             if (!response.ok) {
                 throw new Error("Unable to load vote summary.");
             }
@@ -162,13 +171,13 @@ function Dashboard() {
                 total: Number(data.total || 0),
             });
         } catch (loadError) {
-            console.error(loadError);
+            setError(loadError.message);
         }
     };
 
     const loadTitles = async () => {
         try {
-            const response = await fetch(TITLES_API_URL);
+            const response = await apiFetch(TITLES_API_URL);
             if (!response.ok) throw new Error("Unable to load titles.");
             setTitles(await response.json());
         } catch (loadError) {
@@ -177,13 +186,16 @@ function Dashboard() {
     };
 
     const dashboardSections = useMemo(() => {
-        const genders = ["Male", "Female"];
-
-        return genders.map((gender) => ({
+        const query = candidateSearch.trim().toLowerCase();
+        return ["Male", "Female"].map(gender => ({
             name: gender,
-            candidates: (candidates || []).filter((candidate) => candidate.gender && candidate.gender.toLowerCase() === gender.toLowerCase())
+            candidates: candidates.filter(candidate =>
+                candidate.gender?.toLowerCase() === gender.toLowerCase()
+                && [candidate.name, candidate.no, candidate.major].some(value =>
+                    String(value ?? "").toLowerCase().includes(query))
+            ),
         }));
-    }, [candidates]);
+    }, [candidates, candidateSearch]);
 
     const resolveImageUrl = (photoValue) => {
         if (!photoValue) {
@@ -205,7 +217,6 @@ function Dashboard() {
     const handleChange = (event) => {
         const { name, value } = event.target;
         setCandidateFormError("");
-        setCandidateFormSuccess("");
         setFormData((previous) => ({ ...previous, [name]: value }));
     };
 
@@ -223,7 +234,7 @@ function Dashboard() {
         }
 
         try {
-            const response = await fetch(TITLES_API_URL, {
+            const response = await apiFetch(TITLES_API_URL, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ name: titleName, gender: newTitle.gender }),
@@ -247,10 +258,10 @@ function Dashboard() {
         }
 
         try {
-            const response = await fetch(`${TITLES_API_URL}/${title.id}`, { method: "DELETE" });
+            const response = await apiFetch(`${TITLES_API_URL}/${title.id}`, { method: "DELETE" });
             if (!response.ok) throw new Error("Unable to delete title.");
             setTitles((previous) => previous.filter((item) => item.id !== title.id));
-            await loadCandidates();
+            await Promise.all([loadCandidates(), loadVoteSummary(), loadPublishedResults()]);
         } catch (deleteError) {
             setError(deleteError.message || "Unable to delete title.");
         }
@@ -258,7 +269,7 @@ function Dashboard() {
 
     const loadPublishedResults = async () => {
         try {
-            const response = await fetch(`${TITLES_API_URL}/result-leaders`);
+            const response = await apiFetch(`${TITLES_API_URL}/result-leaders`);
             if (!response.ok) {
                 throw new Error("Unable to load published results.");
             }
@@ -276,7 +287,7 @@ function Dashboard() {
         const endpoint = `${TITLES_API_URL}/${encodeURIComponent(row.title)}/result-leader`;
 
         try {
-            const response = await fetch(endpoint, {
+            const response = await apiFetch(endpoint, {
                 method: "PUT",
                 credentials: "include",
                 headers: { "Content-Type": "application/json" },
@@ -298,7 +309,7 @@ function Dashboard() {
 
     const removeResultLeader = async (row) => {
         try {
-            const response = await fetch(`${TITLES_API_URL}/${encodeURIComponent(row.title)}/result-leader`, {
+            const response = await apiFetch(`${TITLES_API_URL}/${encodeURIComponent(row.title)}/result-leader`, {
                 method: "DELETE",
                 credentials: "include",
             });
@@ -326,117 +337,6 @@ function Dashboard() {
 
         setVoteRatioState(nextRatio);
         setVoteRatio(nextRatio);
-    };
-
-    const generateTeacherToken = async () => {
-        try {
-            setIsGeneratingTeacherToken(true);
-            setError("");
-
-            const response = await fetch("/api/teacher/token", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                credentials: "include",
-            });
-
-            if (!response.ok) {
-                const message = await response.text();
-                throw new Error(message || "Unable to generate teacher token.");
-            }
-
-            const data = await response.json();
-            const teacherLandingUrl = `${window.location.origin}/teacher-vote?token=${encodeURIComponent(data.token)}`;
-            const qrDataUrl = await QRCode.toDataURL(teacherLandingUrl, {
-                width: 280,
-                margin: 1,
-                color: {
-                    dark: "#07162d",
-                    light: "#ffffff",
-                },
-            });
-
-            setTeacherToken(data.token);
-            setTeacherQrCode(qrDataUrl);
-            setTeacherTokenExpiresAt(data.expiresAt || "3 hours");
-            await loadTeacherTokens();
-            setSuccessMessage("Teacher QR code generated successfully.");
-        } catch (tokenError) {
-            setSuccessMessage("");
-            setError(tokenError.message || "Unable to generate teacher token.");
-        } finally {
-            setIsGeneratingTeacherToken(false);
-        }
-    };
-
-    const downloadTeacherQrCode = () => {
-        if (!teacherQrCode) {
-            return;
-        }
-
-        const link = document.createElement("a");
-        const safeTokenName = (teacherToken || "teacher-voting-token").replace(/[^a-z0-9-_]/gi, "-").toLowerCase();
-        link.href = teacherQrCode;
-        link.download = `${safeTokenName || "teacher-voting-token"}.png`;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-    };
-
-    const deleteTeacherToken = async (tokenId) => {
-        try {
-            const response = await fetch(`/api/teacher/tokens/${tokenId}`, {
-                method: "DELETE",
-                credentials: "include",
-            });
-
-            if (!response.ok) {
-                throw new Error("Unable to delete teacher token.");
-            }
-
-            await loadTeacherTokens();
-            if (teacherToken && teacherTokenHistory.some((item) => item.id === tokenId)) {
-                const nextActive = teacherTokenHistory.filter((item) => item.id !== tokenId);
-                if (nextActive.length > 0) {
-                    setTeacherToken(nextActive[0].token);
-                    setTeacherTokenExpiresAt(nextActive[0].expiresAt);
-                } else {
-                    setTeacherToken("");
-                    setTeacherTokenExpiresAt("");
-                    setTeacherQrCode("");
-                }
-            }
-            setSuccessMessage("Teacher token deleted successfully.");
-        } catch (deleteError) {
-            setError(deleteError.message || "Unable to delete teacher token.");
-        }
-    };
-
-    const downloadTokenQrCode = async (tokenValue) => {
-        if (!tokenValue) {
-            return;
-        }
-
-        try {
-            const landingUrl = `${window.location.origin}/teacher-vote?token=${encodeURIComponent(tokenValue)}`;
-            const qrDataUrl = await QRCode.toDataURL(landingUrl, {
-                width: 280,
-                margin: 1,
-                color: {
-                    dark: "#07162d",
-                    light: "#ffffff",
-                },
-            });
-
-            const link = document.createElement("a");
-            const safeTokenName = tokenValue.replace(/[^a-z0-9-_]/gi, "-").toLowerCase();
-            link.href = qrDataUrl;
-            link.download = `${safeTokenName || "teacher-voting-token"}.png`;
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-        } catch (downloadError) {
-            setError(downloadError.message || "Unable to download teacher QR code.");
-        }
     };
 
     const handlePhotoChange = (event) => {
@@ -530,7 +430,6 @@ function Dashboard() {
         setEditingId(null);
         setIsCandidateModalOpen(false);
         setCandidateFormError("");
-        setCandidateFormSuccess("");
         if (photoInputRef.current) {
             photoInputRef.current.value = "";
         }
@@ -540,43 +439,21 @@ function Dashboard() {
     };
 
     const loadTeacherTokens = async () => {
+        const requestId = ++teacherTokenRequest.current;
         try {
-            const response = await fetch("/api/teacher/tokens", { credentials: "include" });
-            if (!response.ok) {
-                throw new Error("Unable to load teacher tokens.");
-            }
-
-            const data = await response.json();
-            setTeacherTokenHistory(data || []);
-            setTeacherTokenCount((data || []).length);
-
-            const previews = {};
-            for (const tokenItem of data || []) {
-                try {
-                    const landingUrl = `${window.location.origin}/teacher-vote?token=${encodeURIComponent(tokenItem.token)}`;
-                    const qrDataUrl = await QRCode.toDataURL(landingUrl, {
-                        width: 120,
-                        margin: 1,
-                        color: {
-                            dark: "#07162d",
-                            light: "#ffffff",
-                        },
-                    });
-                    previews[tokenItem.id] = qrDataUrl;
-                } catch {
-                    previews[tokenItem.id] = "";
-                }
-            }
-            setTeacherTokenQrPreviews(previews);
-
-            if (data && data.length > 0) {
-                const newest = data[0];
-                setTeacherToken(newest.token || "");
-                setTeacherTokenExpiresAt(newest.expiresAt || "");
-            }
+            const response = await apiFetch("/api/teacher/tokens", { credentials: "include" });
+            if (!response.ok) throw new Error("Unable to load teacher tokens.");
+            const tokens = await response.json();
+            if (requestId === teacherTokenRequest.current) setTeacherTokenHistory(tokens);
         } catch (loadError) {
-            console.error(loadError);
+            if (requestId === teacherTokenRequest.current) setError(loadError.message);
         }
+    };
+
+    const updateTeacherTokens = change => {
+        teacherTokenRequest.current += 1;
+        setTeacherTokenHistory(change);
+        loadTeacherTokens();
     };
 
     const handleSubmit = async (event) => {
@@ -614,6 +491,8 @@ function Dashboard() {
             return;
         }
 
+        if (isSavingCandidate) return;
+        setIsSavingCandidate(true);
         try {
             const candidateToEdit = editingId !== null
                 ? candidates.find((candidate) => candidate.id === editingId)
@@ -623,7 +502,8 @@ function Dashboard() {
                 no: candidateNo,
                 name: candidateName,
                 gender: formData.gender,
-                categories: categoriesForGender,
+                categories: candidateToEdit?.gender === formData.gender && candidateToEdit.titles?.length
+                    ? candidateToEdit.titles : categoriesForGender,
                 age: Number(formData.age) || 0,
                 major: formData.major.trim(),
                 talent: formData.talent.trim(),
@@ -640,7 +520,7 @@ function Dashboard() {
             };
 
             const endpoint = editingId !== null ? `${API_URL}/${editingId}` : API_URL;
-            const response = await fetch(endpoint, requestOptions);
+            const response = await apiFetch(endpoint, requestOptions);
             const responseText = await response.text();
 
             if (!response.ok) {
@@ -662,7 +542,7 @@ function Dashboard() {
                     ? editingId
                     : (Array.isArray(savedPayload) ? savedPayload[0]?.id : savedPayload?.id);
                 if (savedCandidateId) {
-                    const galleryResponses = await Promise.all(galleryImages.map((image) => fetch(`${API_URL}/${savedCandidateId}/images`, {
+                    const galleryResponses = await Promise.all(galleryImages.map((image) => apiFetch(`${API_URL}/${savedCandidateId}/images`, {
                         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({ image }),
                     })));
@@ -676,16 +556,15 @@ function Dashboard() {
 
             const successText = editingId !== null ? "Candidate updated successfully." : "Candidate uploaded successfully.";
             setCandidateFormError("");
-            setCandidateFormSuccess(successText);
             setError("");
             await loadCandidates();
-            if (editingId === null) {
-                resetForm();
-            }
+            resetForm();
+            setSuccessMessage(successText);
         } catch (submitError) {
             console.error("Candidate save failed:", submitError);
-            setCandidateFormSuccess("");
             setCandidateFormError(submitError.message || "Something went wrong while saving the candidate.");
+        } finally {
+            setIsSavingCandidate(false);
         }
     };
 
@@ -705,7 +584,6 @@ function Dashboard() {
         setGalleryImages([]);
         setIsCandidateModalOpen(true);
         setCandidateFormError("");
-        setCandidateFormSuccess("");
         setError("");
     };
 
@@ -713,7 +591,6 @@ function Dashboard() {
         resetForm();
         setIsCandidateModalOpen(true);
         setCandidateFormError("");
-        setCandidateFormSuccess("");
         setError("");
     };
 
@@ -727,7 +604,7 @@ function Dashboard() {
         }
 
         try {
-            const response = await fetch(`${API_URL}/${candidateId}`, {
+            const response = await apiFetch(`${API_URL}/${candidateId}`, {
                 method: "DELETE",
                 credentials: "include",
             });
@@ -754,110 +631,10 @@ function Dashboard() {
 
     const studentVotes = Number(backendVoteTotals.student || 0);
     const teacherVotes = Number(backendVoteTotals.teacher || 0);
-    const getTitleWeightedScore = (candidate, titleName) => {
-        const findVote = (voteMap) => {
-            const entry = Object.entries(voteMap || {}).find(
-                ([key]) => String(key).toLowerCase() === String(titleName).toLowerCase()
-            );
-            return Number(entry?.[1] || 0);
-        };
-
-        const titleCandidates = (candidates || []).filter((item) =>
-            item?.titles?.some((title) => String(title).toLowerCase() === String(titleName).toLowerCase())
-        );
-        const totalStudentVotes = titleCandidates.reduce(
-            (sum, item) => sum + findVote(item.titleStudentVoteCounts), 0
-        );
-        const totalTeacherVotes = titleCandidates.reduce(
-            (sum, item) => sum + findVote(item.titleTeacherVoteCounts), 0
-        );
-        const studentScore = totalStudentVotes === 0
-            ? 0
-            : (findVote(candidate.titleStudentVoteCounts) / totalStudentVotes) * voteRatio.student;
-        const teacherScore = totalTeacherVotes === 0
-            ? 0
-            : (findVote(candidate.titleTeacherVoteCounts) / totalTeacherVotes) * voteRatio.teacher;
-
-        return studentScore + teacherScore;
-    };
-
-    const getTitleVoteCount = (candidate, titleName, voteMapName) => {
-        const entry = Object.entries(candidate?.[voteMapName] || {}).find(
-            ([key]) => String(key).toLowerCase() === String(titleName).toLowerCase()
-        );
-        return Number(entry?.[1] || 0);
-    };
-
-    const getTitleTeacherVotes = (candidate, titleName) =>
-        getTitleVoteCount(candidate, titleName, "titleTeacherVoteCounts");
-
-    const getTitleLeaders = (titleName, excludedCandidateIds = new Set()) => {
-        const titleCandidates = (candidates || []).filter((candidate) => {
-            if (!candidate || !candidate.titles) {
-                return false;
-            }
-            return !excludedCandidateIds.has(String(candidate.id))
-                && candidate.titles.some((title) => title && title.toLowerCase() === String(titleName).toLowerCase());
-        });
-
-        if (titleCandidates.length === 0) {
-            return [];
-        }
-
-        const highestScore = Math.max(...titleCandidates.map((candidate) =>
-            getTitleWeightedScore(candidate, titleName)));
-        let leaders = titleCandidates.filter((candidate) =>
-            Math.abs(getTitleWeightedScore(candidate, titleName) - highestScore) < 0.000001
-        );
-        if (voteRatio.student === 50 && voteRatio.teacher === 50 && leaders.length > 1) {
-            const highestTeacherVotes = Math.max(...leaders.map((candidate) =>
-                getTitleTeacherVotes(candidate, titleName)));
-            leaders = leaders.filter((candidate) =>
-                getTitleTeacherVotes(candidate, titleName) === highestTeacherVotes
-            );
-        }
-        return leaders;
-    };
-
-    const assignedLeaderIds = new Set();
-    const titleLeaderRows = (titles || []).flatMap((title) => {
-        const leaders = getTitleLeaders(title.name, assignedLeaderIds);
-        leaders.forEach((leader) => assignedLeaderIds.add(String(leader.id)));
-        const rows = leaders.length > 0 ? leaders : [null];
-        return rows.map((leader, index) => ({
-            title: title.name,
-            candidateNo: leader?.no ?? "—",
-            leaderName: leader?.name || "No eligible leader yet",
-            studentVotes: leader ? getTitleVoteCount(leader, title.name, "titleStudentVoteCounts") : 0,
-            teacherVotes: leader ? getTitleVoteCount(leader, title.name, "titleTeacherVoteCounts") : 0,
-            totalPercentage: leader ? getTitleWeightedScore(leader, title.name) : 0,
-            candidateId: leader?.id || null,
-            isAddedToResult: resultLeaders.some((item) => item.title.toLowerCase() === title.name.toLowerCase()),
-            isPrimaryLeader: index === 0,
-        }));
-    });
-
-    const allTitleResultRows = (titles || []).flatMap((title) => {
-        const titleCandidates = (candidates || [])
-            .filter((candidate) => candidate?.titles?.some((item) =>
-                String(item).toLowerCase() === String(title.name).toLowerCase()))
-            .sort((left, right) => {
-                const scoreDifference = getTitleWeightedScore(right, title.name)
-                    - getTitleWeightedScore(left, title.name);
-                if (Math.abs(scoreDifference) > 0.000001) return scoreDifference;
-                return getTitleTeacherVotes(right, title.name) - getTitleTeacherVotes(left, title.name);
-            });
-        return titleCandidates.map((candidate, index) => ({
-            title: title.name,
-            gender: title.gender || candidate.gender || "",
-            rank: index + 1,
-            candidateNo: candidate.no ?? "—",
-            candidateName: candidate.name,
-            studentVotes: getTitleVoteCount(candidate, title.name, "titleStudentVoteCounts"),
-            teacherVotes: getTitleVoteCount(candidate, title.name, "titleTeacherVoteCounts"),
-            totalPercentage: getTitleWeightedScore(candidate, title.name),
-        }));
-    });
+    const { leaders: titleLeaderRows, rankings: allTitleResultRows } = useMemo(
+        () => buildDashboardResults(titles, candidates, resultLeaders, voteRatio),
+        [titles, candidates, resultLeaders, voteRatio]
+    );
 
     const refreshDashboard = async () => {
         setIsRefreshing(true);
@@ -876,52 +653,27 @@ function Dashboard() {
         }
     };
 
+    const panels = [
+        ["overview", "Overview"],
+        ["candidates", "Candidates"],
+        ["titles", "Election titles"],
+        ["schedule", "Voting schedule"],
+        ["weights", "Vote weighting"],
+        ["teachers", "Teacher access"],
+    ];
+    const panelLabel = panels.find(([id]) => id === activePanel)[1];
+    const totalVotes = studentVotes + teacherVotes;
+
     return (
         <div className="dashboard-page">
-            <div className="dashboard-header">
-                <div className="dashboard-heading">
-                    <p className="dashboard-kicker">Admin Dashboard</p>
-                    <h1>Election Control Center</h1>
-                    <p className="dashboard-subtitle">Manage candidates, voting weights, teacher access, and published winners from one workspace.</p>
-                </div>
-                <div className="dashboard-header-tools">
-                    <div className="dashboard-header-status">
-                        <span className="live-dot" aria-hidden="true" />
-                        <div>
-                            <small>System status</small>
-                            <strong>Voting is live</strong>
-                        </div>
-                    </div>
-                    <button type="button" className="dashboard-refresh-button" onClick={refreshDashboard} disabled={isRefreshing}>
-                        <i className={`fa-solid fa-rotate ${isRefreshing ? "is-spinning" : ""}`} aria-hidden="true" />
-                        {isRefreshing ? "Refreshing" : "Refresh data"}
-                    </button>
-                </div>
-            </div>
-
-            <div className="dashboard-overview-grid">
-                <div className="overview-card"><span>Total votes</span><strong>{studentVotes + teacherVotes}</strong><small>Across all voters</small></div>
-                <div className="overview-card"><span>Candidates</span><strong>{candidates.length}</strong><small>Male and female</small></div>
-                <div className="overview-card"><span>Election titles</span><strong>{titles.length}</strong><small>Configured categories</small></div>
-                <div className="overview-card"><span>Published winners</span><strong>{resultLeaders.length}</strong><small>Visible on results</small></div>
-            </div>
-
             <div className="dashboard-workspace">
                 <aside className="dashboard-sidebar" aria-label="Dashboard sections">
                     <div className="dashboard-sidebar-brand">
-                        <span className="dashboard-brand-mark"><i className="fa-solid fa-landmark" aria-hidden="true" /></span>
-                        <div><strong>Election admin</strong><small>Control center</small></div>
+                        <img src={brandLogo} alt="" />
+                        <div><strong>UniVote</strong><small>Election administration</small></div>
                     </div>
-                    <p className="dashboard-nav-label">Workspace</p>
                     <nav className="dashboard-nav">
-                        {[
-                            ["overview", "Overview", "fa-chart-line"],
-                            ["candidates", "Candidates", "fa-users"],
-                            ["titles", "Election titles", "fa-list-check"],
-                            ["schedule", "Voting schedule", "fa-calendar-days"],
-                            ["weights", "Vote weighting", "fa-scale-balanced"],
-                            ["teachers", "Teacher access", "fa-qrcode"],
-                        ].map(([panel, label, icon]) => (
+                        {panels.map(([panel, label]) => (
                             <button
                                 type="button"
                                 key={panel}
@@ -929,129 +681,72 @@ function Dashboard() {
                                 onClick={() => setActivePanel(panel)}
                                 aria-current={activePanel === panel ? "page" : undefined}
                             >
-                                <i className={`fa-solid ${icon}`} aria-hidden="true" />
+                                <DashboardIcon panel={panel} />
                                 <span>{label}</span>
                                 {panel === "candidates" && <small>{candidates.length}</small>}
                                 {panel === "titles" && <small>{titles.length}</small>}
                             </button>
                         ))}
                     </nav>
-                    <div className="dashboard-sidebar-footer">
-                        <span className="live-dot" aria-hidden="true" />
-                        <div><small>System status</small><strong>All systems live</strong></div>
-                    </div>
+                    <a className="public-results-link" href="/result">View public results <span aria-hidden="true">↗</span></a>
                 </aside>
 
                 <main className="dashboard-content">
-                    <div className="dashboard-content-heading">
+                    <header className="dashboard-header">
                         <div>
-                            <p className="dashboard-kicker">{activePanel === "overview" ? "At a glance" : "Workspace"}</p>
-                            <h2>{activePanel === "overview" ? "Election overview" : activePanel === "candidates" ? "Candidate management" : activePanel === "titles" ? "Election titles" : activePanel === "schedule" ? "Voting schedule" : activePanel === "weights" ? "Vote weighting" : "Teacher voting access"}</h2>
+                            <span className="dashboard-context">{new Intl.DateTimeFormat(undefined, { dateStyle: "full" }).format(new Date())}</span>
+                            <h1>{activePanel === "overview" ? "Election overview" : panelLabel}</h1>
                         </div>
-                        <span className="dashboard-content-meta">Updated just now</span>
-                    </div>
+                        <div className="dashboard-header-tools">
+                            <span className="election-status" data-open={Boolean(votingSchedule && !isVotingClosed)}>
+                                {votingSchedule ? (isVotingClosed ? "Student voting closed" : "Student voting open") : "Schedule unavailable"}
+                            </span>
+                            <button type="button" className="secondary-button" onClick={refreshDashboard} disabled={isRefreshing}>
+                                {isRefreshing ? "Refreshing…" : "Refresh"}
+                            </button>
+                        </div>
+                    </header>
 
                     {activePanel === "overview" && <>
+                    <div className="dashboard-overview-grid">
+                        <div className="overview-card vote-total"><span>Votes cast</span><strong>{totalVotes.toLocaleString()}</strong>
+                            <div className="vote-meter" aria-hidden="true"><i style={{width: totalVotes ? `${studentVotes / totalVotes * 100}%` : "0%"}} /></div>
+                            <small>{studentVotes} student · {teacherVotes} teacher</small>
+                        </div>
+                        {[
+                            ["Candidates", candidates.length, "candidates", "Manage candidates"],
+                            ["Election titles", titles.length, "titles", "Manage titles"],
+                            ["Published winners", resultLeaders.length, null, "View results"],
+                        ].map(([label, count, panel, action]) => (
+                            <div className="overview-card" key={label}><span>{label}</span><strong>{count}</strong>
+                                {panel ? <button type="button" onClick={() => setActivePanel(panel)}>{action} →</button>
+                                    : <a href="/result">{action} →</a>}
+                            </div>
+                        ))}
+                    </div>
                     <section className="leaderboard-panel">
-                <div className="panel-heading-row">
-                    <div>
-                        <p className="dashboard-kicker">Title Leaderboard</p>
-                        <h2>Top candidate for each title</h2>
-                    </div>
-                    <span className="panel-count">{titles.length} titles</span>
-                </div>
-
-                <div className="leaderboard-table-wrap">
-                    <table className="leaderboard-table">
-                        <thead>
-                            <tr>
-                                <th>Title</th>
-                                <th>No.</th>
-                                <th>Current leader</th>
-                                <th>Student votes</th>
-                                <th>Teacher votes</th>
-                                <th>Total vote %</th>
-                                <th>Result control</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {titleLeaderRows.length === 0 && (
-                                <tr>
-                                    <td colSpan="7" className="leaderboard-empty">Add an election title to start tracking leaders.</td>
-                                </tr>
-                            )}
-                            {titleLeaderRows.map((row) => (
-                                <tr key={`${row.title}-${row.candidateId ?? "none"}`}>
-                                    <td><span className="title-table-name">{row.title}</span></td>
-                                    <td><strong className="candidate-number-cell">{row.candidateNo}</strong></td>
-                                    <td>{row.leaderName}</td>
-                                    <td><strong className="student-vote-count">{row.studentVotes}</strong></td>
-                                    <td><strong className="teacher-vote-count">{row.teacherVotes}</strong></td>
-                                    <td><strong className="total-vote-percentage">{row.totalPercentage.toFixed(1)}%</strong></td>
-                                    <td><div className="leaderboard-actions">
-                                        <button
-                                            type="button"
-                                            className="primary-button"
-                                            disabled={!row.candidateId || row.isAddedToResult}
-                                            onClick={() => publishResultLeader(row)}
-                                        >
-                                            {row.isAddedToResult ? "Published" : "Publish winner"}
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="delete-button"
-                                            disabled={!row.isAddedToResult}
-                                            onClick={() => removeResultLeader(row)}
-                                        >
-                                            Remove
-                                        </button>
-                                    </div></td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-                    </section>
-
-                    <section className="leaderboard-panel all-results-panel">
-                <div className="panel-heading-row">
-                    <div>
-                        <p className="dashboard-kicker">Complete Results</p>
-                        <h2>All candidates by title</h2>
-                    </div>
-                    <span className="panel-count">{allTitleResultRows.length} entries</span>
-                </div>
-                <div className="leaderboard-table-wrap">
-                    <table className="leaderboard-table">
-                        <thead>
-                            <tr>
-                                <th>Title</th><th>Gender</th><th>Rank</th><th>No.</th><th>Candidate</th>
-                                <th>Student votes</th><th>Teacher votes</th><th>Total vote %</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {allTitleResultRows.length === 0 ? (
-                                <tr><td colSpan="8" className="leaderboard-empty">No candidate results available yet.</td></tr>
-                            ) : allTitleResultRows.map((row) => (
-                                <tr key={`${row.title}-${row.candidateName}-${row.candidateNo}`} className={row.rank === 1 ? "result-title-start" : ""}>
-                                    <td><span className="title-table-name result-title-badge">{row.title}</span></td>
-                                    <td>{row.gender}</td><td>{row.rank}</td>
-                                    <td><strong className="candidate-number-cell">{row.candidateNo}</strong></td>
-                                    <td>{row.candidateName}</td>
-                                    <td><strong className="student-vote-count">{row.studentVotes}</strong></td>
-                                    <td><strong className="teacher-vote-count">{row.teacherVotes}</strong></td>
-                                    <td><strong className="total-vote-percentage">{row.totalPercentage.toFixed(1)}%</strong></td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
+                        <div className="panel-heading-row">
+                            <div>
+                                <h2>Votes by category</h2>
+                                <p>Every candidate, ranked by weighted score.</p>
+                            </div>
+                            <span className="panel-count">Student {voteRatio.student}% · Teacher {voteRatio.teacher}%</span>
+                        </div>
+                        <CategoryVoteTables
+                            titles={titles}
+                            rows={allTitleResultRows}
+                            leaders={titleLeaderRows}
+                            onPublish={publishResultLeader}
+                            onRemove={removeResultLeader}
+                            onAddTitle={() => { setActivePanel("titles"); setIsTitleDialogOpen(true); }}
+                            loading={loading}
+                        />
                     </section>
                     </>}
 
                 {activePanel === "weights" && <div className="vote-split-editor">
                 <div className="split-editor-copy">
-                    <p className="dashboard-kicker">Live weighting</p>
+
                     <h2>Voting influence</h2>
                     <p>Adjust how much student and teacher votes contribute to each title result.</p>
                     {voteRatio.student === 50 && voteRatio.teacher === 50 && (
@@ -1078,7 +773,7 @@ function Dashboard() {
             {activePanel === "schedule" && <div className="voting-schedule-panel">
                 <div className="voting-schedule-header">
                     <div>
-                        <p className="dashboard-kicker">Election Schedule</p>
+
                         <h2>Voting Deadline & Timer</h2>
                         <p className="dashboard-subtitle" style={{ margin: "4px 0 0" }}>
                             Set an automatic timer after which student votes will be disabled across all categories.
@@ -1086,7 +781,7 @@ function Dashboard() {
                     </div>
                     <div className={`voting-status-badge ${isVotingClosed ? "is-closed" : (votingSchedule?.deadline ? "is-scheduled" : "is-open")}`}>
                         <span className="status-indicator-dot" />
-                        {isVotingClosed
+                        {!votingSchedule ? "Schedule unavailable" : isVotingClosed
                             ? "Voting Closed"
                             : (votingSchedule?.deadline
                                 ? `Active · Closes in ${timerCountdown?.text || "calculating..."}`
@@ -1111,12 +806,12 @@ function Dashboard() {
 
                         <div className="schedule-preset-buttons">
                             <span className="schedule-preset-label">Quick presets:</span>
-                            <button type="button" className="preset-btn" onClick={() => handlePresetTime(15)}>+15 min</button>
-                            <button type="button" className="preset-btn" onClick={() => handlePresetTime(30)}>+30 min</button>
-                            <button type="button" className="preset-btn" onClick={() => handlePresetTime(60)}>+1 hour</button>
-                            <button type="button" className="preset-btn" onClick={() => handlePresetTime(120)}>+2 hours</button>
-                            <button type="button" className="preset-btn" onClick={() => handlePresetTime(360)}>+6 hours</button>
-                            <button type="button" className="preset-btn" onClick={() => handlePresetTime(1440)}>+24 hours</button>
+                            <button type="button" disabled={isSavingSchedule} className="preset-btn" onClick={() => handlePresetTime(15)}>+15 min</button>
+                            <button type="button" disabled={isSavingSchedule} className="preset-btn" onClick={() => handlePresetTime(30)}>+30 min</button>
+                            <button type="button" disabled={isSavingSchedule} className="preset-btn" onClick={() => handlePresetTime(60)}>+1 hour</button>
+                            <button type="button" disabled={isSavingSchedule} className="preset-btn" onClick={() => handlePresetTime(120)}>+2 hours</button>
+                            <button type="button" disabled={isSavingSchedule} className="preset-btn" onClick={() => handlePresetTime(360)}>+6 hours</button>
+                            <button type="button" disabled={isSavingSchedule} className="preset-btn" onClick={() => handlePresetTime(1440)}>+24 hours</button>
                         </div>
                     </div>
 
@@ -1158,144 +853,29 @@ function Dashboard() {
                 </div>
             </div>}
 
-            {activePanel === "teachers" && <div className="teacher-token-panel">
-                <div className="teacher-token-header">
-                    <div>
-                        <p className="dashboard-kicker">Teacher Voting Access</p>
-                        <h2>Generate Voting Token</h2>
-                    </div>
-                    <div className="teacher-token-chip">Generated: {teacherTokenCount}</div>
-                </div>
-
-                <div className="teacher-token-box">
-                    <div className="teacher-token-left">
-                        <div className="teacher-token-label">Latest token</div>
-                        <div className="teacher-token-value">{teacherToken || "No token generated yet"}</div>
-                        <div className="teacher-token-meta">Valid until: {teacherTokenExpiresAt || "Waiting for generation"}</div>
-                    </div>
-
-                    <div className="teacher-token-actions">
-                        <button type="button" className="primary-button" onClick={generateTeacherToken} disabled={isGeneratingTeacherToken}>
-                            {isGeneratingTeacherToken ? "Generating..." : "Generate Token"}
-                        </button>
-                        <button type="button" className="secondary-button" onClick={downloadTeacherQrCode} disabled={!teacherQrCode}>
-                            Download Latest QR
-                        </button>
-                    </div>
-                </div>
-
-                {teacherTokenHistory.length > 0 && (
-                    <div className="teacher-token-history">
-                        <div className="teacher-token-history-header">
-                            <h3>Generated Tokens</h3>
-                            <span>{teacherTokenHistory.length} total</span>
-                        </div>
-
-                        <div className="teacher-token-history-list">
-                            {teacherTokenHistory.map((tokenItem) => (
-                                <div key={tokenItem.id} className="teacher-token-history-item">
-                                    <div className="teacher-token-history-main">
-                                        {teacherTokenQrPreviews[tokenItem.id] ? (
-                                            <img src={teacherTokenQrPreviews[tokenItem.id]} alt="Token QR" className="teacher-token-history-qr" />
-                                        ) : null}
-                                        <strong>{tokenItem.token}</strong>
-                                        <small>Expires: {tokenItem.expiresAt}</small>
-                                    </div>
-                                    <div className="teacher-token-history-badges">
-                                        <span className={tokenItem.used ? "token-badge used" : "token-badge active"}>
-                                            {tokenItem.used ? "Used" : "Active"}
-                                        </span>
-                                        <button type="button" className="secondary-button token-download-button" onClick={() => downloadTokenQrCode(tokenItem.token)}>
-                                            Download QR
-                                        </button>
-                                        <button type="button" className="delete-button token-delete-button" onClick={() => deleteTeacherToken(tokenItem.id)}>
-                                            Delete
-                                        </button>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                )}
-            </div>}
+            {activePanel === "teachers" && <TeacherAccess tokens={teacherTokenHistory} onTokensChange={updateTeacherTokens} />}
 
             {activePanel === "candidates" && <div className="dashboard-layout">
-                <div className="title-category-box dashboard-workspace-card">
-                    <div className="title-category-header">
-                        <div>
-                            <span>Title Categories</span>
-                            <small>{titles.length} added</small>
-                        </div>
-                        <button type="button" className="add-title-button" onClick={() => { setIsTitleDialogOpen(true); setError(""); }}>
-                            + Add Title
-                        </button>
-                    </div>
-                    {titles.length === 0 ? (
-                        <p className="empty-title-message">No titles added yet.</p>
-                    ) : (
-                        <div className="title-category-grid">
-                            {titles.map((title) => (
-                                <div key={title.id} className="title-option selected">
-                                    <div className="title-option-text">
-                                        <span>{title.name}</span>
-                                        <small>{title.gender}</small>
-                                    </div>
-                                    <button type="button" className="remove-title-button" onClick={() => handleDeleteTitle(title)} aria-label={`Remove ${title.name}`}>
-                                        ×
-                                    </button>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                    {isTitleDialogOpen && (
-                        <div className="add-title-form">
-                            <label>
-                                Title
-                                <input
-                                    type="text"
-                                    value={newTitle.name}
-                                    onChange={(event) => setNewTitle((previous) => ({ ...previous, name: event.target.value }))}
-                                    placeholder="e.g. King"
-                                    autoFocus
-                                />
-                            </label>
-                            <fieldset>
-                                <legend>Title gender</legend>
-                                <label className="gender-choice">
-                                    <input type="radio" name="title-gender" value="Male" checked={newTitle.gender === "Male"} onChange={(event) => setNewTitle((previous) => ({ ...previous, gender: event.target.value }))} />
-                                    Male
-                                </label>
-                                <label className="gender-choice">
-                                    <input type="radio" name="title-gender" value="Female" checked={newTitle.gender === "Female"} onChange={(event) => setNewTitle((previous) => ({ ...previous, gender: event.target.value }))} />
-                                    Female
-                                </label>
-                            </fieldset>
-                            <div className="title-form-actions">
-                                <button type="button" className="primary-button" onClick={handleAddTitle}>Add</button>
-                                <button type="button" className="secondary-button" onClick={() => setIsTitleDialogOpen(false)}>Cancel</button>
-                            </div>
-                        </div>
-                    )}
-
-                    <div className="dashboard-add-candidate-trigger">
-                        <button type="button" className="primary-button add-candidate-trigger-btn" onClick={handleOpenAddCandidate}>
-                            <i className="fa-solid fa-user-plus" aria-hidden="true" /> Add New Candidate
-                        </button>
-                    </div>
+                <div className="candidate-toolbar">
+                    <label>Search candidates<input type="search" value={candidateSearch}
+                        placeholder="Name, number or major"
+                        onChange={event => setCandidateSearch(event.target.value)} /></label>
+                    <button type="button" className="primary-button" onClick={handleOpenAddCandidate}>+ Add candidate</button>
                 </div>
 
                 {isCandidateModalOpen && (
-                    <div className="candidate-modal-backdrop" role="presentation" onMouseDown={() => resetForm()}>
-                        <div
-                            className="candidate-modal-dialog"
-                            role="dialog"
-                            aria-modal="true"
-                            aria-labelledby="candidate-modal-title"
-                            onMouseDown={(e) => e.stopPropagation()}
-                        >
+                    <dialog ref={candidateDialog} className="candidate-modal-dialog"
+                        aria-labelledby="candidate-modal-title"
+                        onCancel={event => { event.preventDefault(); if (!isSavingCandidate) resetForm(); }}
+                        onClick={event => {
+                            if (isSavingCandidate || event.target !== event.currentTarget) return;
+                            const rect = event.currentTarget.getBoundingClientRect();
+                            if (event.clientX < rect.left || event.clientX > rect.right ||
+                                event.clientY < rect.top || event.clientY > rect.bottom) resetForm();
+                        }}>
                             <div className="candidate-modal-header">
                                 <h2 id="candidate-modal-title">{editingId !== null ? "Edit Candidate" : "Add Candidate"}</h2>
-                                <button type="button" className="candidate-modal-close" onClick={resetForm} aria-label="Close modal">
+                                <button type="button" className="candidate-modal-close" disabled={isSavingCandidate} onClick={resetForm} aria-label="Close modal">
                                     ×
                                 </button>
                             </div>
@@ -1310,6 +890,7 @@ function Dashboard() {
                                         <button
                                             type="button"
                                             onClick={() => {
+                                                setActivePanel("titles");
                                                 setIsTitleDialogOpen(true);
                                                 setIsCandidateModalOpen(false);
                                                 setError("");
@@ -1441,11 +1022,11 @@ function Dashboard() {
                                 )}
 
                                 <div className="form-actions">
-                                    <button type="submit" className="primary-button" disabled={titles.length === 0 && editingId === null}>
+                                    <button type="submit" className="primary-button" disabled={isSavingCandidate || (titles.length === 0 && editingId === null)}>
                                         {editingId !== null ? "Save Changes" : "Add Candidate"}
                                     </button>
 
-                                    <button type="button" className="secondary-button" onClick={resetForm}>
+                                    <button type="button" className="secondary-button" disabled={isSavingCandidate} onClick={resetForm}>
                                         Cancel
                                     </button>
                                 </div>
@@ -1458,16 +1039,8 @@ function Dashboard() {
                                     </div>
                                 )}
 
-                                {candidateFormSuccess && (
-                                    <div className="candidate-form-success" role="status">
-                                        <i className="fa-solid fa-circle-check" aria-hidden="true" />
-                                        <span>{candidateFormSuccess}</span>
-                                        <button type="button" onClick={() => setCandidateFormSuccess("")} aria-label="Dismiss candidate form success">×</button>
-                                    </div>
-                                )}
                             </form>
-                        </div>
-                    </div>
+                    </dialog>
                 )}
 
                 <div className="sections-panel">
@@ -1477,29 +1050,17 @@ function Dashboard() {
                         dashboardSections.map((section) => {
                             const sectionName = section.name;
                             const sectionCandidates = section.candidates || [];
-                            const leadingCandidate = sectionCandidates.reduce((leader, candidate) => {
-                                if (!leader) return candidate;
-                                return Number(candidate.votes || 0) > Number(leader.votes || 0) ? candidate : leader;
-                            }, null);
                             return (
                                 <div className="section-card" key={sectionName}>
                                     <div className="section-header">
                                         <div>
                                             <h2>{sectionName} Candidates</h2>
-                                            {leadingCandidate && (
-                                                <div className="leader-summary">
-                                                    <span className="leader-badge">Current Leader</span>
-                                                    <small className="leading-candidate">
-                                                        {leadingCandidate.name} • {leadingCandidate.votes || 0} votes
-                                                    </small>
-                                                </div>
-                                            )}
                                         </div>
                                         <span>{sectionCandidates.length} candidate(s)</span>
                                     </div>
 
                                     {sectionCandidates.length === 0 ? (
-                                        <p className="empty-section">No candidates in this section yet.</p>
+                                        <p className="empty-section">{candidateSearch.trim() ? "No candidates match your search." : "No candidates in this division yet."}</p>
                                     ) : (
                                         <div className="section-list">
                                             {sectionCandidates.map((candidate, idx) => (

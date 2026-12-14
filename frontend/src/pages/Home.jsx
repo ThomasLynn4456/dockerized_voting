@@ -83,12 +83,12 @@ function Home() {
                     <section className={`student-status-card ${student.hasVoted ? "is-complete" : "is-eligible"}`}>
                         <div className="student-status-identity">
                             <span className="student-avatar" aria-hidden="true">
-                                {String(student.username || "S").charAt(0).toUpperCase()}
+                                S
                             </span>
                             <div className="student-status-copy">
                                 <span className="student-status-label">Signed in as</span>
-                                <strong>{student.username}</strong>
-                                <small>{student.major}</small>
+                                <strong>{student.phoneNumber}</strong>
+                                <small>Verified student</small>
                             </div>
                         </div>
                         <div className="student-status-actions">

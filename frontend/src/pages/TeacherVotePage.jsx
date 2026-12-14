@@ -1,3 +1,4 @@
+import apiFetch from "../services/apiFetch";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import logo from "./img/logo1.png";
@@ -49,7 +50,7 @@ function TeacherVotePage() {
             }
 
             try {
-                const verifyResponse = await fetch("/api/teacher/verify", {
+                const verifyResponse = await apiFetch("/api/teacher/verify", {
                     method: "POST",
                     credentials: "include",
                     headers: { "Content-Type": "application/json" },
@@ -62,8 +63,8 @@ function TeacherVotePage() {
                 const verification = await verifyResponse.json();
 
                 const [titlesResponse, candidatesResponse] = await Promise.all([
-                    fetch(TITLES_API_URL, { credentials: "include" }),
-                    fetch(CANDIDATES_API_URL, { credentials: "include" }),
+                    apiFetch(TITLES_API_URL, { credentials: "include" }),
+                    apiFetch(CANDIDATES_API_URL, { credentials: "include" }),
                 ]);
                 if (!titlesResponse.ok || !candidatesResponse.ok) {
                     throw new Error("Unable to load teacher voting data.");
@@ -117,7 +118,7 @@ function TeacherVotePage() {
         const requestKey = `${title.id}-${candidate.id}`;
         setSubmittingKey(requestKey);
         try {
-            const response = await fetch(
+            const response = await apiFetch(
                 `/api/titles/teacher/${encodeURIComponent(title.name)}/candidates/${candidate.id}/vote`,
                 { method: "PUT", credentials: "include" }
             );

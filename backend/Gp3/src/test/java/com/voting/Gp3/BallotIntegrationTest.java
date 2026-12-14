@@ -95,6 +95,51 @@ class BallotIntegrationTest {
         }
     }
 
+    @Test
+    void simultaneousPublicationsCannotAwardTwoTitlesToOneCandidate() throws Exception {
+        String first = uniqueTitleName();
+        String second = uniqueTitleName();
+        Candidate candidate = createCandidate(2312, List.of(first, second));
+        var publication = new TitleController.PublicationRequest(50, 50, candidate.getId());
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var start = new CountDownLatch(1);
+            var a = executor.submit(() -> {
+                start.await();
+                return titleController.publishWeightedLeader(first, publication).getStatusCode();
+            });
+            var b = executor.submit(() -> {
+                start.await();
+                return titleController.publishWeightedLeader(second, publication).getStatusCode();
+            });
+            start.countDown();
+            assertThat(List.of(a.get(15, TimeUnit.SECONDS), b.get(15, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.BAD_REQUEST);
+        } finally {
+            titleController.removePublishedLeader(first);
+            titleController.removePublishedLeader(second);
+            candidateController.deleteCandidate(candidate.getId());
+            titleController.deleteTitle(findTitle(first).getId());
+            titleController.deleteTitle(findTitle(second).getId());
+        }
+    }
+
+    @Test
+    void candidateEditorCanClearAnExistingPhoto() {
+        String title = uniqueTitleName();
+        Candidate candidate = createCandidate(2313, List.of(title));
+        try {
+            candidate.setPhoto("https://example.org/photo.jpg");
+            candidateController.updateCandidate(candidate.getId(), candidate);
+            candidate.setPhoto("");
+            candidateController.updateCandidate(candidate.getId(), candidate);
+            assertThat(candidateController.getCandidates()).filteredOn(item -> item.getId().equals(candidate.getId()))
+                    .singleElement().satisfies(item -> assertThat(item.getPhoto()).isNull());
+        } finally {
+            candidateController.deleteCandidate(candidate.getId());
+            titleController.deleteTitle(findTitle(title).getId());
+        }
+    }
+
     private Candidate createCandidate(int number, List<String> categories) {
         Candidate candidate = new Candidate();
         candidate.setName("Integration candidate");

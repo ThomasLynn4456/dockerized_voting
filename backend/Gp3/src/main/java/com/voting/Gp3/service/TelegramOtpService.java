@@ -75,19 +75,29 @@ public class TelegramOtpService {
                 return "https://t.me/" + username + "?start=" + token;
             }
         } catch (RestClientException ex) {
-            log.warn("Unable to get Telegram bot username: {}", ex.getMessage());
+            log.warn("Unable to get Telegram bot username.");
         }
         throw new IllegalStateException("Telegram bot is not available");
     }
 
     public String getLinkedChat(String token) {
+        return isLinkActive(token) ? linkedChats.get(token) : null;
+    }
+
+    public boolean isLinkActive(String token) {
+        if (token == null) return false;
         Instant expiresAt = linkExpiry.get(token);
-        if (expiresAt == null || expiresAt.isBefore(Instant.now())) {
-            linkedChats.remove(token);
-            linkExpiry.remove(token);
-            return null;
-        }
-        return linkedChats.get(token);
+        return expiresAt != null && expiresAt.isAfter(Instant.now());
+    }
+
+    @Scheduled(fixedDelay = 60_000)
+    public void removeExpiredLinks() {
+        Instant now = Instant.now();
+        linkExpiry.forEach((token, expiry) -> {
+            if (!expiry.isAfter(now) && linkExpiry.remove(token, expiry)) {
+                linkedChats.remove(token);
+            }
+        });
     }
 
     @Scheduled(fixedDelay = 2000)
@@ -120,7 +130,7 @@ public class TelegramOtpService {
                 }
             }
         } catch (RestClientException ex) {
-            log.warn("Unable to read Telegram updates: {}", ex.getMessage());
+            log.warn("Unable to read Telegram updates.");
         }
     }
 
@@ -135,7 +145,8 @@ public class TelegramOtpService {
 
         Map<?, ?> message = (Map<?, ?>) messageObject;
         Object chatObject = message.get("chat");
-        if (!(chatObject instanceof Map<?, ?> chat) || chat.get("id") == null) {
+        if (!(chatObject instanceof Map<?, ?> chat) || chat.get("id") == null
+                || !"private".equals(chat.get("type"))) {
             return;
         }
         String chatId = String.valueOf(chat.get("id"));
@@ -143,13 +154,9 @@ public class TelegramOtpService {
         Object textObject = message.get("text");
         String text = textObject instanceof String s ? s.trim() : "";
 
-        log.info("Telegram update received from chatId {}: text='{}'", chatId, text);
-
-        if (text.startsWith("/start")) {
-            String token = text.length() > 6 ? text.substring(6).trim() : "";
-            if (!token.isEmpty() && linkExpiry.containsKey(token)) {
-                linkedChats.put(token, chatId);
-                log.info("Successfully linked Telegram chatId {} for token {}", chatId, token);
+        if (text.startsWith("/start ")) {
+            String token = text.substring(7).trim();
+            if (isLinkActive(token) && linkedChats.putIfAbsent(token, chatId) == null) {
                 try {
                     restClient.post()
                             .uri("/bot{token}/sendMessage", botToken)
@@ -160,11 +167,9 @@ public class TelegramOtpService {
                             ))
                             .retrieve()
                             .toBodilessEntity();
-                } catch (Exception ex) {
-                    log.warn("Unable to send link confirmation to chatId {}: {}", chatId, ex.getMessage());
+                } catch (RestClientException ex) {
+                    log.warn("Unable to send Telegram link confirmation.");
                 }
-            } else {
-                log.warn("Received /start with token '{}', but token was not found or expired. Active tokens: {}", token, linkExpiry.keySet());
             }
         }
     }
@@ -193,7 +198,8 @@ public class TelegramOtpService {
                     .retrieve()
                     .body(Map.class);
         } catch (RestClientException ex) {
-            throw new IllegalStateException("Telegram OTP delivery failed for chatId " + chatId, ex);
+            // RestClient exceptions may contain the bot token in the request URL.
+            throw new IllegalStateException("Telegram OTP delivery failed.");
         }
     }
 }

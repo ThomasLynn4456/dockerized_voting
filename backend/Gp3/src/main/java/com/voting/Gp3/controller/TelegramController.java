@@ -25,8 +25,7 @@ public class TelegramController {
 
     @GetMapping("/link")
     public ResponseEntity<?> createLink(HttpSession session) {
-        String token = telegramOtpService.createLinkToken();
-        session.setAttribute("telegramLinkToken", token);
+        String token = sessionLinkToken(session);
         try {
             return ResponseEntity.ok(Map.of("url", telegramOtpService.createLinkUrl(token)));
         } catch (IllegalStateException ex) {
@@ -36,8 +35,7 @@ public class TelegramController {
 
     @GetMapping("/launch")
     public ResponseEntity<?> launchBot(HttpSession session) {
-        String token = telegramOtpService.createLinkToken();
-        session.setAttribute("telegramLinkToken", token);
+        String token = sessionLinkToken(session);
         try {
             String telegramUrl = telegramOtpService.createLinkUrl(token);
             return ResponseEntity.status(HttpStatus.FOUND)
@@ -47,6 +45,15 @@ public class TelegramController {
             return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                     .body(Map.of("message", ex.getMessage()));
         }
+    }
+
+    private String sessionLinkToken(HttpSession session) {
+        String token = (String) session.getAttribute("telegramLinkToken");
+        if (!telegramOtpService.isLinkActive(token)) {
+            token = telegramOtpService.createLinkToken();
+            session.setAttribute("telegramLinkToken", token);
+        }
+        return token;
     }
 
     @GetMapping("/link/status")

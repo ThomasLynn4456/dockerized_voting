@@ -1,3 +1,4 @@
+import apiFetch from "../services/apiFetch";
 import { useEffect, useRef, useState } from "react";
 import { getVoteRatio } from "../utils/voteStore";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -46,8 +47,8 @@ export default function Result() {
     async function loadData() {
       try {
         const [candidatesResponse, resultsResponse] = await Promise.all([
-          fetch("/api/candidates", { cache: "no-store" }),
-          fetch("/api/titles/result-leaders", { cache: "no-store" }),
+          apiFetch("/api/candidates", { cache: "no-store" }),
+          apiFetch("/api/titles/result-leaders", { cache: "no-store" }),
         ]);
         if (active && candidatesResponse.ok) {
           setCandidates(await candidatesResponse.json());

@@ -1,7 +1,8 @@
+import apiFetch from "../services/apiFetch";
 import { useEffect, useState } from "react";
 
 export async function fetchVotingTime() {
-  const res = await fetch("/api/titles/voting-time");
+  const res = await apiFetch("/api/titles/voting-time");
   if (!res.ok) {
     const message = await res.text();
     throw new Error(message || `Failed to load voting schedule (${res.status})`);
@@ -10,7 +11,7 @@ export async function fetchVotingTime() {
 }
 
 export async function saveVotingTime(payload) {
-  const res = await fetch("/api/titles/voting-time", {
+  const res = await apiFetch("/api/titles/voting-time", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     credentials: "include",

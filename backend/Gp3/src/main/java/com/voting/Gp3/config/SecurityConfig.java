@@ -5,16 +5,25 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.security.config.Customizer;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.csrf.CsrfException;
+import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import com.voting.Gp3.security.ApiRateLimitFilter;
+import com.voting.Gp3.security.RateLimiter;
+import com.voting.Gp3.security.SecurityRateLimits;
+
 @Configuration
+@EnableConfigurationProperties(SecurityRateLimits.class)
 public class SecurityConfig {
 
     private final List<String> allowedOriginPatterns;
@@ -44,15 +53,24 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, RateLimiter limiter, SecurityRateLimits limits) throws Exception {
         http
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-            .csrf(csrf -> csrf.disable())
+            .csrf(Customizer.withDefaults())
+            .addFilterBefore(new ApiRateLimitFilter(limiter, limits), CsrfFilter.class)
+            .exceptionHandling(errors -> errors.accessDeniedHandler((request, response, exception) -> {
+                response.setStatus(403);
+                response.setContentType("application/json");
+                response.getWriter().write(exception instanceof CsrfException
+                        ? "{\"code\":\"INVALID_CSRF_TOKEN\",\"message\":\"Refresh the security token and try again.\"}"
+                        : "{\"message\":\"Administrator login is required.\"}");
+            }))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers(
                     "/api/test",
                     "/api/auth/login",
+                    "/api/auth/csrf",
                     "/api/voters/**",
                     "/api/telegram/**",
                     "/api/teacher/verify",

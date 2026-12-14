@@ -1,3 +1,4 @@
+import apiFetch from "../services/apiFetch";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { fetchCurrentStudent } from "../utils/studentSession";
@@ -9,12 +10,16 @@ import backgroundImage from "./img/images.jpg";
 
 const WELCOME_DRAFT_KEY = "voting_welcome_draft";
 const TELEGRAM_LINK_PENDING_KEY = "voting_telegram_link_pending";
-const EMPTY_FORM = { username: "", major: "", phoneNumber: "", telegramChatId: "" };
+const EMPTY_FORM = { phoneNumber: "", telegramChatId: "" };
 
 function loadWelcomeDraft() {
   try {
     const saved = JSON.parse(window.sessionStorage.getItem(WELCOME_DRAFT_KEY));
-    return saved && typeof saved === "object" ? { ...EMPTY_FORM, ...saved } : EMPTY_FORM;
+    if (!saved || typeof saved !== "object") return EMPTY_FORM;
+    return {
+      phoneNumber: typeof saved.phoneNumber === "string" ? saved.phoneNumber : "",
+      telegramChatId: typeof saved.telegramChatId === "string" ? saved.telegramChatId : "",
+    };
   } catch {
     return EMPTY_FORM;
   }
@@ -117,7 +122,7 @@ function Welcome() {
     let consecutiveErrors = 0;
     const timer = window.setInterval(async () => {
       try {
-        const statusResponse = await fetch("/api/telegram/link/status", { credentials: "include" });
+        const statusResponse = await apiFetch("/api/telegram/link/status", { credentials: "include" });
         const status = await readJsonResponse(statusResponse);
         if (statusResponse.ok && status?.linked) {
           setTelegramConnected(true);
@@ -146,7 +151,7 @@ function Welcome() {
   const connectTelegram = async () => {
     setMessage("");
     try {
-      const response = await fetch("/api/telegram/link", { credentials: "include" });
+      const response = await apiFetch("/api/telegram/link", { credentials: "include" });
       const data = await readJsonResponse(response);
       if (!response.ok) { 
         throw new Error(responseMessage(data, "Telegram botis not available. Please try again later."));
@@ -203,16 +208,12 @@ function Welcome() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitting) return;
     setSubmitting(true);
     setMessage("");
 
     const phoneNumber = normalizePhoneNumber(formData.phoneNumber);
     const telegramChatId = String(formData.telegramChatId || "").trim();
-    if (!formData.username.trim() || !formData.major.trim()) {
-      setMessage("Username and major are required");
-      setSubmitting(false);
-      return;
-    }
     if (phoneNumber === "+95" || !/^\+95\d{7,11}$/.test(phoneNumber)) {
       setMessage("Please enter a valid Myanmar mobile number starting with +95");
       setSubmitting(false);
@@ -234,13 +235,10 @@ function Welcome() {
       const body = otpRequested
         ? { phoneNumber, otp: otp.trim() }
         : {
-            ...formData,
-            username: formData.username.trim(),
-            major: formData.major.trim(),
             phoneNumber,
             telegramChatId,
           };
-      const response = await fetch(endpoint, {
+      const response = await apiFetch(endpoint, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -329,7 +327,7 @@ function Welcome() {
 
         {/* Year */}
         <p className="welcome-year">
-          MMXXVI • 2026
+          2026
         </p>
 
         {/* Tagline */}
@@ -364,45 +362,10 @@ function Welcome() {
           noValidate
         >
 
-          {/* Username */}
-          <div className="welcome-form-group">
-            <label htmlFor="username">
-              Username
-            </label>
-
-            <input
-              id="username"
-              name="username"
-              type="text"
-              placeholder="Enter your username"
-              autoComplete="username"
-              value={formData.username}
-              onChange={updateField}
-              required
-            />
-          </div>
-
-          {/* Major */}
-          <div className="welcome-form-group">
-            <label htmlFor="major">
-              Major
-            </label>
-
-            <input
-              id="major"
-              name="major"
-              type="text"
-              placeholder="Enter your major"
-              value={formData.major}
-              onChange={updateField}
-              required
-            />
-          </div>
-
           {/* Phone Number */}
           <div className="welcome-form-group">
             <label htmlFor="phoneNumber">
-              PhoneNumber
+              Phone number
             </label>
 
             <input

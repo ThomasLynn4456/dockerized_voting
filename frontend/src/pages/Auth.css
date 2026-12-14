@@ -8,6 +8,7 @@
     padding: 30px 20px;
 
     background: #f5f5f5;
+    color: #233b34;
 }
 
 .auth-card {
@@ -84,8 +85,72 @@
     cursor: pointer;
 }
 
-.auth-button:hover {
-    opacity: 0.9;
+.auth-button:hover:enabled {
+    background: #16382e;
+}
+
+.auth-button:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+
+.auth-button.auth-button-cooldown:disabled {
+    cursor: not-allowed;
+}
+
+.auth-card .auth-cooldown {
+    margin-bottom: 20px;
+    padding: 14px;
+    color: #71501d;
+    background: #fff8e9;
+    border: 1px solid #e5ce9c;
+    border-radius: 7px;
+    font: 400 14px/1.5 system-ui, sans-serif;
+}
+
+.auth-cooldown p {
+    margin: 0;
+}
+
+.auth-cooldown .auth-cooldown-title {
+    margin-bottom: 4px;
+    font-weight: 700;
+}
+
+.auth-cooldown [role="timer"] {
+    margin-top: 8px;
+    font-variant-numeric: tabular-nums;
+}
+
+.auth-card .auth-error {
+    margin-bottom: 20px;
+    padding: 12px 14px;
+    color: #8c2733;
+    background: #fff1f2;
+    border: 1px solid #e7b9c0;
+    border-radius: 7px;
+    font: 400 14px/1.5 system-ui, sans-serif;
+    overflow-wrap: anywhere;
+}
+
+.auth-card .auth-field-error {
+    margin-top: 6px;
+    color: #a32c3a;
+    font: 400 13px/1.5 system-ui, sans-serif;
+}
+
+.auth-card input[aria-invalid="true"] {
+    border-color: #b74654;
+}
+
+.auth-card input[aria-invalid="true"]:focus {
+    outline: 2px solid #e7b9c0;
+    outline-offset: 2px;
+}
+
+.auth-button:focus-visible {
+    outline: 3px solid #237e65;
+    outline-offset: 3px;
 }
 
 .auth-brand {

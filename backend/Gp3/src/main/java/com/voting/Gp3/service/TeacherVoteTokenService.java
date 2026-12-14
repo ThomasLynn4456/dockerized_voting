@@ -1,6 +1,7 @@
 package com.voting.Gp3.service;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -25,20 +26,29 @@ public class TeacherVoteTokenService {
 
     @Transactional
     public TeacherVoteToken createToken(String teacherName) {
-        String token = UUID.randomUUID().toString();
+        return teacherVoteTokenRepository.save(newToken(teacherName, Instant.now()));
+    }
+
+    @Transactional
+    public List<TeacherVoteToken> createTokens(int count) {
+        if (count < 1 || count > 100) {
+            throw new IllegalArgumentException("Choose a whole number of tokens from 1 to 100.");
+        }
         Instant now = Instant.now();
-        TeacherVoteToken entity = new TeacherVoteToken(
-                token,
-                now,
-                now.plusSeconds(3 * 60 * 60),
-                "admin",
-                teacherName
-        );
-        return teacherVoteTokenRepository.save(entity);
+        List<TeacherVoteToken> tokens = new ArrayList<>(count);
+        for (int index = 0; index < count; index++) {
+            tokens.add(newToken("teacher", now));
+        }
+        return teacherVoteTokenRepository.saveAll(tokens);
+    }
+
+    private TeacherVoteToken newToken(String teacherName, Instant now) {
+        return new TeacherVoteToken(
+                UUID.randomUUID().toString(), now, now.plusSeconds(3 * 60 * 60), "admin", teacherName);
     }
 
     public List<TeacherVoteToken> findAll() {
-        return teacherVoteTokenRepository.findAllByOrderByCreatedAtDesc();
+        return teacherVoteTokenRepository.findAllByOrderByCreatedAtDescIdDesc();
     }
 
     public Optional<TeacherVoteToken> findByToken(String token) {

@@ -1,6 +1,7 @@
 package com.voting.Gp3.controller;
 
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
@@ -19,6 +20,8 @@ import com.voting.Gp3.Voter;
 import com.voting.Gp3.dto.VoterRequest;
 import com.voting.Gp3.repository.VoterRepository;
 import com.voting.Gp3.service.TelegramOtpService;
+import com.voting.Gp3.security.RateLimiter;
+import com.voting.Gp3.security.SecurityRateLimits;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
@@ -31,20 +34,21 @@ public class VoterController {
     private final PasswordEncoder passwordEncoder;
     private final SecureRandom secureRandom = new SecureRandom();
     private final TelegramOtpService telegramOtpService;
+    private final RateLimiter limiter;
+    private final SecurityRateLimits limits;
 
-public VoterController(
-        VoterRepository voterRepository,
-        PasswordEncoder passwordEncoder,
-        TelegramOtpService telegramOtpService) {
-
-    this.voterRepository = voterRepository;
-    this.passwordEncoder = passwordEncoder;
-    this.telegramOtpService = telegramOtpService;
-}
+    public VoterController(VoterRepository voterRepository, PasswordEncoder passwordEncoder,
+            TelegramOtpService telegramOtpService, RateLimiter limiter, SecurityRateLimits limits) {
+        this.voterRepository = voterRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.telegramOtpService = telegramOtpService;
+        this.limiter = limiter;
+        this.limits = limits;
+    }
 
     @PostMapping("/request-otp")
     public ResponseEntity<?> createVoter(
-            @RequestBody VoterRequest request) {
+            @RequestBody VoterRequest request, HttpSession session) {
 
         if (!telegramOtpService.isConfigured()) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
@@ -57,34 +61,35 @@ public VoterController(
         }
 
         String phone = request.getPhoneNumber().trim();
+        String linkToken = (String) session.getAttribute("telegramLinkToken");
+        String linkedChat = linkToken == null ? null : telegramOtpService.getLinkedChat(linkToken);
+        if (linkedChat == null || !linkedChat.equals(request.getTelegramChatId().trim())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("message", "Connect your Telegram account before requesting an OTP."));
+        }
         Instant now = Instant.now();
         Voter voter = voterRepository.findByPhoneNumber(phone).orElse(null);
+
+        if (voter != null && voter.getTelegramChatId() != null && !voter.getTelegramChatId().isBlank()
+                && !voter.getTelegramChatId().equals(linkedChat)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("message", "Use the Telegram account previously linked to this phone number."));
+        }
 
         if (voter != null && voter.getOtpRequestedAt() != null
                 && now.isBefore(voter.getOtpRequestedAt().plus(1, ChronoUnit.MINUTES))) {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .header("Retry-After", Long.toString(Math.max(1,
+                            Duration.between(now, voter.getOtpRequestedAt().plusSeconds(60)).toSeconds() + 1)))
                     .body(Map.of("message", "Please wait one minute before requesting another OTP."));
         }
 
         if (voter == null) {
-            if (request.getUsername() == null || request.getUsername().isBlank()
-                    || request.getMajor() == null || request.getMajor().isBlank()) {
-                return ResponseEntity.badRequest().body(Map.of("message", "Username, major, phone number, and Telegram chat ID are required."));
-            }
-            voter = new Voter();
-            voter.setPhoneNumber(phone);
-            voter.setUsername(request.getUsername().trim());
-            voter.setMajor(request.getMajor().trim());
-        } else {
-            if (request.getUsername() != null && !request.getUsername().isBlank()) {
-                voter.setUsername(request.getUsername().trim());
-            }
-            if (request.getMajor() != null && !request.getMajor().isBlank()) {
-                voter.setMajor(request.getMajor().trim());
-            }
+            voter = new Voter(phone);
         }
 
-        voter.setTelegramChatId(request.getTelegramChatId().trim());
+        limiter.enforce("otp-chat", linkedChat, limits.otpChatPer5Minutes(), Duration.ofMinutes(5));
+        voter.setTelegramChatId(linkedChat);
         if (request.getTelegramUsername() != null && !request.getTelegramUsername().isBlank()) {
             voter.setTelegramUsername(request.getTelegramUsername().trim());
         }
@@ -121,11 +126,15 @@ public VoterController(
             @RequestBody VoterRequest request,
             HttpServletRequest httpRequest,
             HttpSession session) {
-        if (request.getPhoneNumber() == null || request.getOtp() == null || !request.getOtp().matches("\\d{6}")) {
+        if (request.getPhoneNumber() == null || request.getPhoneNumber().isBlank()
+                || request.getOtp() == null || !request.getOtp().matches("\\d{6}")) {
             return ResponseEntity.badRequest().body(Map.of("message", "Phone number and a six-digit OTP are required."));
         }
 
-        Voter voter = voterRepository.findByPhoneNumber(request.getPhoneNumber().trim()).orElse(null);
+        String phone = request.getPhoneNumber().trim();
+        Voter voter = voterRepository.findByPhoneNumberForUpdate(phone).orElse(null);
+        String accountKey = voter == null ? "unknown:" + phone : "id:" + voter.getId();
+        limiter.enforce("otp-phone", accountKey, limits.otpPhonePer5Minutes(), Duration.ofMinutes(5));
         if (voter == null || voter.getOtpHash() == null || voter.getOtpExpiresAt() == null
                 || !voter.getOtpExpiresAt().isAfter(Instant.now())
                 || !passwordEncoder.matches(request.getOtp(), voter.getOtpHash())) {
@@ -136,10 +145,11 @@ public VoterController(
         voter.setOtpHash(null);
         voter.setOtpExpiresAt(null);
         voterRepository.save(voter);
+        limiter.reset("otp-phone", accountKey);
         httpRequest.changeSessionId();
         session.setAttribute("verifiedStudentId", voter.getId());
 
-        return ResponseEntity.ok(Map.of("message", "Student verified", "voterId", voter.getId(), "username", voter.getUsername()));
+        return ResponseEntity.ok(Map.of("message", "Student verified", "voterId", voter.getId()));
     }
 
     @GetMapping("/me")
@@ -156,8 +166,6 @@ public VoterController(
         return ResponseEntity.ok(Map.of(
             "authenticated", true,
             "id", voter.getId(),
-            "username", voter.getUsername(),
-            "major", voter.getMajor(),
             "phoneNumber", voter.getPhoneNumber(),
             "hasVoted", voter.isHasVoted(),
             "votedTitles", voter.getVotedTitles(),

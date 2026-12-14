@@ -1,6 +1,7 @@
+import apiFetch from "./apiFetch";
 const api = {
     async post(path, body) {
-        const response = await fetch(`/api${path}`, {
+        const response = await apiFetch(`/api${path}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             credentials: "include",
@@ -14,7 +15,7 @@ const api = {
 
         if (!response.ok) {
             const error = new Error(typeof data === "string" ? data : data?.message || "Request failed");
-            error.response = { data, status: response.status };
+            error.response = { data, status: response.status, headers: response.headers };
             throw error;
         }
 

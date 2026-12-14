@@ -2,8 +2,6 @@ package com.voting.Gp3.dto;
 
 public class VoterRequest {
 
-    private String username;
-    private String major;
     private String phoneNumber;
     private String telegramChatId;
     private String telegramUsername;
@@ -11,22 +9,6 @@ public class VoterRequest {
     private String otp;
 
     public VoterRequest() {
-    }
-
-    public String getUsername() {
-        return username;
-    }
-
-    public void setUsername(String username) {
-        this.username = username;
-    }
-
-    public String getMajor() {
-        return major;
-    }
-
-    public void setMajor(String major) {
-        this.major = major;
     }
 
     public String getPhoneNumber() {

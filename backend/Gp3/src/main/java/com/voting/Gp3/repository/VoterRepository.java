@@ -15,6 +15,10 @@ public interface VoterRepository extends JpaRepository<Voter, Long> {
 	Optional<Voter> findByPhoneNumber(String phoneNumber);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select v from Voter v where v.phoneNumber = :phone")
+	Optional<Voter> findByPhoneNumberForUpdate(@Param("phone") String phone);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select v from Voter v where v.id = :id")
 	Optional<Voter> findByIdForUpdate(@Param("id") Long id);
 }

@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.voting.Gp3.entity.TeacherVoteToken;
 import com.voting.Gp3.service.TeacherVoteTokenService;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 
 @RestController
@@ -35,18 +36,35 @@ public class TeacherTokenController {
     public ResponseEntity<?> generateToken() {
         TeacherVoteToken tokenRecord = teacherVoteTokenService.createToken("teacher");
 
-        return ResponseEntity.ok(Map.of(
+        return ResponseEntity.ok(tokenPayload(tokenRecord));
+    }
+
+    @PostMapping("/tokens/batch")
+    public ResponseEntity<?> generateTokens(@RequestBody Map<String, Object> payload) {
+        Object requestedCount = payload == null ? null : payload.get("count");
+        if (!(requestedCount instanceof Integer count) || count < 1 || count > 100) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("message", "Choose a whole number of tokens from 1 to 100."));
+        }
+        List<Map<String, Object>> tokens = teacherVoteTokenService.createTokens(count).stream()
+                .map(this::tokenPayload)
+                .toList();
+        return ResponseEntity.status(HttpStatus.CREATED).body(tokens);
+    }
+
+    private Map<String, Object> tokenPayload(TeacherVoteToken tokenRecord) {
+        return Map.of(
                 "id", tokenRecord.getId(),
                 "token", tokenRecord.getToken(),
                 "expiresAt", tokenRecord.getExpiresAt().toString(),
                 "createdAt", tokenRecord.getCreatedAt().toString(),
                 "active", tokenRecord.isActive(),
                 "used", tokenRecord.isUsed()
-        ));
+        );
     }
 
     @PostMapping("/verify")
-    public ResponseEntity<?> verifyToken(@RequestBody Map<String, String> payload, HttpSession session) {
+    public ResponseEntity<?> verifyToken(@RequestBody Map<String, String> payload, HttpServletRequest request, HttpSession session) {
         String token = payload == null ? null : payload.get("token");
         TeacherVoteToken record = teacherVoteTokenService.findValidToken(token).orElse(null);
 
@@ -56,6 +74,7 @@ public class TeacherTokenController {
                     .body(Map.of("message", "Invalid or expired teacher token"));
         }
 
+        request.changeSessionId();
         session.setAttribute("verifiedTeacherToken", token);
 
         return ResponseEntity.ok(Map.of(

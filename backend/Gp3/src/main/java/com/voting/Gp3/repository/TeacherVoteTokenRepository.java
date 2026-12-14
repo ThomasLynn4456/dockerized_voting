@@ -20,6 +20,6 @@ public interface TeacherVoteTokenRepository extends JpaRepository<TeacherVoteTok
     @Query("select t from TeacherVoteToken t where t.token = :token")
     Optional<TeacherVoteToken> findByTokenForUpdate(@Param("token") String token);
 
-    List<TeacherVoteToken> findAllByOrderByCreatedAtDesc();
+    List<TeacherVoteToken> findAllByOrderByCreatedAtDescIdDesc();
     List<TeacherVoteToken> findByExpiresAtBefore(Instant now);
 }

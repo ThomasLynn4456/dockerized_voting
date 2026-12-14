@@ -196,36 +196,35 @@ public class TitleController {
 
     @GetMapping("/voting-time")
     public ResponseEntity<?> getVotingTime() {
-        ElectionSetting setting = electionSettingService.getSetting();
-        boolean isClosed = electionSettingService.isVotingClosed();
+        return scheduleResponse(electionSettingService.getSetting());
+    }
+
+    private ResponseEntity<?> scheduleResponse(ElectionSetting setting) {
+        Instant now = Instant.now();
+        Instant deadline = setting.getVotingDeadline();
         return ResponseEntity.ok(Map.of(
-            "deadline", setting.getVotingDeadline() == null ? "" : setting.getVotingDeadline().toString(),
-            "isClosed", isClosed,
-            "votingClosed", setting.isVotingClosed(),
-            "serverTime", Instant.now().toString()
-        ));
+                "deadline", deadline == null ? "" : deadline.toString(),
+                "isClosed", setting.isVotingClosed() || (deadline != null && !now.isBefore(deadline)),
+                "votingClosed", setting.isVotingClosed(),
+                "serverTime", now.toString()));
     }
 
     @PutMapping("/voting-time")
     @Transactional
     public ResponseEntity<?> updateVotingTime(@RequestBody Map<String, Object> payload) {
-        String deadlineStr = payload == null ? null : (String) payload.get("deadline");
-        Boolean closed = payload == null ? null : (Boolean) payload.get("closed");
-        Instant deadline = null;
-        if (deadlineStr != null && !deadlineStr.isBlank()) {
-            try {
-                deadline = Instant.parse(deadlineStr);
-            } catch (Exception e) {
-                return ResponseEntity.badRequest().body("Invalid ISO datetime format for deadline.");
-            }
+        Object deadlineValue = payload.get("deadline");
+        Object closedValue = payload.get("closed");
+        if ((deadlineValue != null && !(deadlineValue instanceof String))
+                || (closedValue != null && !(closedValue instanceof Boolean))) {
+            return ResponseEntity.badRequest().body("Use an ISO datetime for deadline and a boolean for closed.");
         }
-        ElectionSetting updated = electionSettingService.updateSetting(deadline, closed);
-        return ResponseEntity.ok(Map.of(
-            "deadline", updated.getVotingDeadline() == null ? "" : updated.getVotingDeadline().toString(),
-            "isClosed", electionSettingService.isVotingClosed(),
-            "votingClosed", updated.isVotingClosed(),
-            "serverTime", Instant.now().toString()
-        ));
+        String value = (String) deadlineValue;
+        try {
+            Instant deadline = value == null || value.isBlank() ? null : Instant.parse(value);
+            return scheduleResponse(electionSettingService.updateSetting(deadline, (Boolean) closedValue));
+        } catch (java.time.format.DateTimeParseException ex) {
+            return ResponseEntity.badRequest().body("Invalid ISO datetime format for deadline.");
+        }
     }
 
     @GetMapping("/result-leaders")
@@ -240,20 +239,23 @@ public class TitleController {
                 .toList();
     }
 
+    public record PublicationRequest(Integer studentWeight, Integer teacherWeight, Long candidateId) {}
+
     @PutMapping("/{name}/result-leader")
     @Transactional
-    public ResponseEntity<?> publishWeightedLeader(@PathVariable String name, @RequestBody Map<String, Integer> payload) {
-        Title title = titleRepository.findByNameIgnoreCase(name).orElse(null);
+    public ResponseEntity<?> publishWeightedLeader(@PathVariable String name, @RequestBody PublicationRequest payload) {
+        // A candidate can win only one title, even when two administrators publish simultaneously.
+        Title title = titleRepository.lockTitlesForPublication().stream()
+                .filter(item -> item.getName().equalsIgnoreCase(name)).findFirst().orElse(null);
         if (title == null) {
             return ResponseEntity.notFound().build();
         }
 
-        Integer studentWeightVal = payload == null ? null : payload.get("studentWeight");
+        Integer studentWeightVal = payload == null ? null : payload.studentWeight();
         int studentWeight = studentWeightVal != null ? studentWeightVal : -1;
-        Integer teacherWeightVal = payload == null ? null : payload.get("teacherWeight");
+        Integer teacherWeightVal = payload == null ? null : payload.teacherWeight();
         int teacherWeight = teacherWeightVal != null ? teacherWeightVal : -1;
-        Long requestedCandidateId = payload == null || payload.get("candidateId") == null
-                ? null : payload.get("candidateId").longValue();
+        Long requestedCandidateId = payload == null ? null : payload.candidateId();
         if (studentWeight < 0 || teacherWeight < 0 || studentWeight + teacherWeight != 100) {
             return ResponseEntity.badRequest().body("Student and teacher weights must be non-negative and total 100.");
         }

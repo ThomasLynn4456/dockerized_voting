@@ -22,12 +22,6 @@ public class Voter {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
-    private String username;
-
-    @Column(nullable = false)
-    private String major;
-
     @Column(nullable = false, unique = true)
     private String phoneNumber;
 
@@ -60,30 +54,12 @@ public class Voter {
     public Voter() {
     }
 
-    public Voter(String username, String major, String phoneNumber) {
-        this.username = username;
-        this.major = major;
+    public Voter(String phoneNumber) {
         this.phoneNumber = phoneNumber;
     }
 
     public Long getId() {
         return id;
-    }
-
-    public String getUsername() {
-        return username;
-    }
-
-    public void setUsername(String username) {
-        this.username = username;
-    }
-
-    public String getMajor() {
-        return major;
-    }
-
-    public void setMajor(String major) {
-        this.major = major;
     }
 
     public String getPhoneNumber() {

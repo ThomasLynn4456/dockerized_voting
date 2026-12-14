@@ -1,3 +1,4 @@
+import apiFetch from "../services/apiFetch";
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 
@@ -8,7 +9,7 @@ export default function RequireAdmin({ children }) {
     useEffect(() => {
         const checkSession = async () => {
             try {
-                const response = await fetch("/api/auth/session", { credentials: "include" });
+                const response = await apiFetch("/api/auth/session", { credentials: "include" });
                 setIsAuthenticated(response.ok);
             } catch {
                 setIsAuthenticated(false);

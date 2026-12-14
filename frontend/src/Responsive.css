@@ -150,96 +150,6 @@
     min-height: 48px;
   }
 
-  /* Admin dashboard: undo the desktop minimum width and stack work areas. */
-  .dashboard-page {
-    width: 100%;
-    min-width: 0 !important;
-    padding: 14px 10px 40px !important;
-    overflow-x: hidden;
-  }
-
-  .dashboard-header {
-    padding: 16px !important;
-    border-radius: 16px;
-  }
-
-  .dashboard-header h1 {
-    font-size: clamp(1.75rem, 8vw, 2.35rem) !important;
-  }
-
-  .dashboard-header-status {
-    width: 100%;
-    min-width: 0;
-  }
-
-  .dashboard-overview-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 9px;
-  }
-
-  .overview-card {
-    min-height: 100px;
-    padding: 14px;
-  }
-
-  .overview-card strong {
-    font-size: 1.55rem;
-  }
-
-  .leaderboard-panel,
-  .vote-split-editor,
-  .teacher-token-panel,
-  .dashboard-workspace-card,
-  .candidate-form,
-  .section-card {
-    width: 100%;
-    padding: 15px !important;
-    border-radius: 16px;
-  }
-
-  .panel-heading-row,
-  .teacher-token-header,
-  .teacher-token-box,
-  .teacher-token-actions,
-  .section-header {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .leaderboard-table {
-    min-width: 680px;
-  }
-
-  .leaderboard-table-wrap {
-    margin-right: -15px;
-    margin-left: -15px;
-    padding: 0 15px 6px;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .vote-split-editor,
-  .teacher-token-history-list,
-  .dashboard-layout,
-  .form-grid {
-    grid-template-columns: minmax(0, 1fr) !important;
-  }
-
-  .dashboard-workspace-card {
-    position: static;
-  }
-
-  .teacher-token-value {
-    max-width: 100%;
-    overflow-wrap: anywhere;
-  }
-
-  .teacher-token-actions button,
-  .title-form-actions button,
-  .form-actions button,
-  .candidate-actions button {
-    min-height: 44px;
-  }
-
   .profile-row {
     align-items: center;
   }
@@ -266,14 +176,6 @@
 @media (max-width: 420px) {
   .home-page .cards-container {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .dashboard-overview-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .overview-card {
-    min-height: 88px;
   }
 
   .teacher-candidate-stats {

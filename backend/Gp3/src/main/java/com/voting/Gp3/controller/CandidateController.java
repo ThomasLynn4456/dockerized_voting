@@ -21,6 +21,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -496,7 +498,7 @@ public class CandidateController {
             existing.setMajor(candidate.getMajor());
             existing.setTalent(candidate.getTalent());
             existing.setBio(candidate.getBio());
-            existing.setPhoto(storedPhoto != null ? storedPhoto : oldPhoto);
+            if (candidate.getPhoto() != null) existing.setPhoto(storedPhoto);
             candidateRepository.save(existing);
 
             List<String> requestedCategories = normalizeCategories(candidate.getCategories());
@@ -515,8 +517,13 @@ public class CandidateController {
                 }
             }
 
-            if (storedPhoto != null && !storedPhoto.equals(oldPhoto) && oldPhoto != null && oldPhoto.contains("candidates_images/")) {
-                imageStorageService.deleteImage(oldPhoto);
+            if (oldPhoto != null && !oldPhoto.equals(existing.getPhoto()) && oldPhoto.contains("candidates_images/")) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        imageStorageService.deleteImage(oldPhoto);
+                    }
+                });
             }
 
             return ResponseEntity.ok(getPhysicalTableLinks(existing));

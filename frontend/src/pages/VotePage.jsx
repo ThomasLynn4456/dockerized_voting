@@ -1,3 +1,4 @@
+import apiFetch from "../services/apiFetch";
 import { useEffect, useMemo, useState } from "react";
 import { recordVote, getVoteCountsByPage } from "../utils/voteStore";
 
@@ -11,7 +12,7 @@ export default function VotePage({ voterType, title, accentClass = "" }) {
 
     const loadCandidates = async () => {
         try {
-            const response = await fetch(API_URL);
+            const response = await apiFetch(API_URL);
             if (!response.ok) {
                 throw new Error("Unable to load candidates");
             }
@@ -40,7 +41,7 @@ export default function VotePage({ voterType, title, accentClass = "" }) {
         setVoteCounts(getVoteCountsByPage(voterType));
 
         try {
-            const response = await fetch(`/api/titles/${encodeURIComponent(candidate.titleName)}/candidates/${candidate.id}/vote`, {
+            const response = await apiFetch(`/api/titles/${encodeURIComponent(candidate.titleName)}/candidates/${candidate.id}/vote`, {
                 method: "PUT",
                 credentials: "include",
             });

@@ -1,3 +1,4 @@
+import apiFetch from "../services/apiFetch";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { fetchCurrentStudent } from "../utils/studentSession";
@@ -98,7 +99,7 @@ function StudentBallot({ division }) {
         setStudent(currentStudent);
 
         const [candidateResult, scheduleResult] = await Promise.allSettled([
-          fetch("/api/candidates").then((response) => {
+          apiFetch("/api/candidates").then((response) => {
             if (!response.ok) throw new Error("Could not load candidates. Please refresh to try again.");
             return response.json();
           }),
@@ -169,7 +170,7 @@ function StudentBallot({ division }) {
     voteInProgress.current = true;
     setSubmitting(true);
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/titles/${encodeURIComponent(titleName)}/candidates/${candidate.id}/vote`,
         {
           method: "PUT",
@@ -267,7 +268,7 @@ function StudentBallot({ division }) {
             {student && (
               <div className="student-pill">
                 <span className="student-pill-dot" aria-hidden="true" />
-                Voting as <strong>{student.username}</strong><span>{student.major}</span>
+                Voting as <strong>{student.phoneNumber}</strong>
               </div>
             )}
 
