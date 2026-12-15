@@ -1,8 +1,6 @@
 package com.voting.Gp3.controller;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -24,6 +22,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -134,6 +133,11 @@ public class CandidateController {
 
         String savedImage = imageStorageService.storeImageFromDataUrl(imageValue);
         return savedImage == null ? imageValue : savedImage;
+    }
+
+    @ExceptionHandler(ImageStorageService.InvalidImageException.class)
+    public ResponseEntity<String> invalidCandidateImage(ImageStorageService.InvalidImageException error) {
+        return ResponseEntity.badRequest().body(error.getMessage());
     }
 
     @GetMapping("/candidates")
@@ -255,21 +259,16 @@ public class CandidateController {
 
     @GetMapping({"/candidates_images/{filename}", "/api/candidates_images/{filename}"})
     public ResponseEntity<Resource> getCandidateImage(@PathVariable String filename) throws IOException {
-        Path imagePath = imageStorageService.resolveImage(filename);
-
-        if (imagePath == null || !Files.isRegularFile(imagePath)) {
+        var image = imageStorageService.findImage(filename);
+        if (image == null) {
             return ResponseEntity.notFound().build();
         }
 
-        String contentType = Files.probeContentType(imagePath);
-        if (contentType == null) {
-            contentType = MediaType.APPLICATION_OCTET_STREAM_VALUE;
-        }
-
         return ResponseEntity.ok()
-            .contentType(MediaType.parseMediaType(contentType))
+            .contentType(MediaType.parseMediaType(image.contentType()))
+            .header("X-Content-Type-Options", "nosniff")
             .header(HttpHeaders.CACHE_CONTROL, "max-age=3600")
-            .body(new org.springframework.core.io.FileSystemResource(imagePath));
+            .body(new org.springframework.core.io.FileSystemResource(image.path()));
     }
 
     @PostMapping("/candidates")

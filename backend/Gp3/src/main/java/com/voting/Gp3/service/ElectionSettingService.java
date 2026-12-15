@@ -8,6 +8,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.voting.Gp3.entity.ElectionSetting;
 import com.voting.Gp3.repository.ElectionSettingRepository;
 
+import jakarta.annotation.PostConstruct;
+
 @Service
 public class ElectionSettingService {
 
@@ -15,6 +17,15 @@ public class ElectionSettingService {
 
     public ElectionSettingService(ElectionSettingRepository repository) {
         this.repository = repository;
+    }
+
+    @PostConstruct
+    public void closeVotingOnStartup() {
+        ElectionSetting setting = getSetting();
+        if (!setting.isVotingClosed()) {
+            setting.setVotingClosed(true);
+            repository.save(setting);
+        }
     }
 
     public ElectionSetting getSetting() {
@@ -25,31 +36,15 @@ public class ElectionSettingService {
     }
 
     public boolean isVotingClosed() {
-        ElectionSetting setting = getSetting();
-        if (setting.isVotingClosed()) {
-            return true;
-        }
-        Instant deadline = setting.getVotingDeadline();
-        return deadline != null && Instant.now().isAfter(deadline);
+        return getSetting().isClosedAt(Instant.now());
     }
 
     @Transactional
     public ElectionSetting updateSetting(Instant deadline, Boolean votingClosed) {
         ElectionSetting setting = getSetting();
+        boolean wasClosed = setting.isClosedAt(Instant.now());
         setting.setVotingDeadline(deadline);
-        if (votingClosed != null) {
-            setting.setVotingClosed(votingClosed);
-        } else if (deadline != null && Instant.now().isBefore(deadline)) {
-            setting.setVotingClosed(false);
-        }
-        return repository.save(setting);
-    }
-
-    @Transactional
-    public ElectionSetting clearDeadline() {
-        ElectionSetting setting = getSetting();
-        setting.setVotingDeadline(null);
-        setting.setVotingClosed(false);
+        setting.setVotingClosed(votingClosed == null ? wasClosed : votingClosed);
         return repository.save(setting);
     }
 }

@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -204,7 +205,7 @@ public class TitleController {
         Instant deadline = setting.getVotingDeadline();
         return ResponseEntity.ok(Map.of(
                 "deadline", deadline == null ? "" : deadline.toString(),
-                "isClosed", setting.isVotingClosed() || (deadline != null && !now.isBefore(deadline)),
+                "isClosed", setting.isClosedAt(now),
                 "votingClosed", setting.isVotingClosed(),
                 "serverTime", now.toString()));
     }
@@ -347,7 +348,9 @@ public class TitleController {
 
     // Vote for candidate
     @PutMapping("/{name}/candidates/{candidateId}/vote")
-    @Transactional
+    // The deadline lookup reads before the voter lock. Read the title history
+    // from the latest committed state after waiting for a concurrent vote.
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ResponseEntity<?> vote(
             @PathVariable String name,
             @PathVariable Long candidateId,
@@ -357,7 +360,7 @@ public class TitleController {
         if (electionSettingService.isVotingClosed()) {
             return ResponseEntity
                     .status(HttpStatus.FORBIDDEN)
-                    .body("Voting has ended. The election deadline has passed.");
+                    .body("Voting is closed.");
         }
 
         Object studentId = session.getAttribute(
@@ -436,6 +439,10 @@ public class TitleController {
     }
 
     private ResponseEntity<?> recordTeacherVote(String name, Long candidateId, HttpSession session) {
+        if (electionSettingService.isVotingClosed()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Voting is closed.");
+        }
+
         String sessionToken = (String) session.getAttribute("verifiedTeacherToken");
         TeacherVoteToken token = teacherVoteTokenService.lockValidToken(sessionToken).orElse(null);
         if (token == null) {

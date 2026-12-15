@@ -21,7 +21,7 @@ public class ElectionSetting {
     private Instant votingDeadline;
 
     @Column(name = "voting_closed", nullable = false)
-    private boolean votingClosed = false;
+    private boolean votingClosed = true;
 
     public ElectionSetting() {
     }
@@ -44,6 +44,10 @@ public class ElectionSetting {
 
     public boolean isVotingClosed() {
         return votingClosed;
+    }
+
+    public boolean isClosedAt(Instant time) {
+        return votingClosed || (votingDeadline != null && !time.isBefore(votingDeadline));
     }
 
     public void setVotingClosed(boolean votingClosed) {

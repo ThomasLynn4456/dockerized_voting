@@ -2,6 +2,7 @@ package com.voting.Gp3;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -18,6 +19,8 @@ import com.voting.Gp3.controller.CandidateController;
 import com.voting.Gp3.controller.TitleController;
 import com.voting.Gp3.entity.TeacherVoteToken;
 import com.voting.Gp3.repository.TitleRepository;
+import com.voting.Gp3.repository.VoterRepository;
+import com.voting.Gp3.service.ElectionSettingService;
 import com.voting.Gp3.service.TeacherVoteTokenService;
 import com.voting.Gp3.service.TitleTableService;
 
@@ -33,6 +36,10 @@ class BallotIntegrationTest {
     private TitleTableService titleTableService;
     @Autowired
     private TeacherVoteTokenService teacherVoteTokenService;
+    @Autowired
+    private VoterRepository voterRepository;
+    @Autowired
+    private ElectionSettingService electionSettingService;
 
     @Test
     void listingCandidatesPreservesTitleAssignmentsAndCandidateNumbers() {
@@ -64,10 +71,48 @@ class BallotIntegrationTest {
     }
 
     @Test
+    void simultaneousSessionsForOneStudentCountOnlyOneVotePerTitle() throws Exception {
+        String titleName = uniqueTitleName();
+        Candidate candidate = createCandidate(2314, List.of(titleName));
+        Voter voter = new Voter(UUID.randomUUID().toString());
+        voter.setVerified(true);
+        Long voterId = voterRepository.save(voter).getId();
+        electionSettingService.updateSetting(null, false);
+        MockHttpSession firstSession = new MockHttpSession();
+        MockHttpSession secondSession = new MockHttpSession();
+        firstSession.setAttribute("verifiedStudentId", voterId);
+        secondSession.setAttribute("verifiedStudentId", voterId);
+
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var start = new CountDownLatch(1);
+            var first = executor.submit(() -> {
+                start.await();
+                return titleController.vote(titleName, candidate.getId(), firstSession).getStatusCode();
+            });
+            var second = executor.submit(() -> {
+                start.await();
+                return titleController.vote(titleName, candidate.getId(), secondSession).getStatusCode();
+            });
+            start.countDown();
+
+            assertThat(List.of(first.get(15, TimeUnit.SECONDS), second.get(15, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+            assertThat(titleTableService.getTitleVoteTotals(findTitle(titleName))).containsEntry("student", 1);
+            assertThat(voterRepository.findById(voterId).orElseThrow().getVotedTitles()).containsExactly(titleName);
+        } finally {
+            electionSettingService.updateSetting(null, true);
+            voterRepository.deleteById(voterId);
+            candidateController.deleteCandidate(candidate.getId());
+            titleController.deleteTitle(findTitle(titleName).getId());
+        }
+    }
+
+    @Test
     void simultaneousTeacherSubmissionsCanCountOnlyOncePerTitle() throws Exception {
         String titleName = uniqueTitleName();
         Candidate candidate = createCandidate(2311, List.of(titleName));
         TeacherVoteToken token = teacherVoteTokenService.createToken("Test teacher");
+        electionSettingService.updateSetting(null, false);
         try (var executor = Executors.newFixedThreadPool(2)) {
             MockHttpSession singleVoteSession = teacherSession(token);
             MockHttpSession voteAllSession = teacherSession(token);
@@ -89,7 +134,56 @@ class BallotIntegrationTest {
             assertThat(savedToken.isUsed()).isTrue();
             assertThat(teacherVoteTokenService.getVotedTitles(savedToken)).containsExactly(titleName);
         } finally {
+            electionSettingService.updateSetting(null, true);
             teacherVoteTokenService.deleteToken(token.getId());
+            candidateController.deleteCandidate(candidate.getId());
+            titleController.deleteTitle(findTitle(titleName).getId());
+        }
+    }
+
+    @Test
+    void startupClosesStudentAndTeacherVotingUntilExplicitlyReopened() {
+        String titleName = uniqueTitleName();
+        Candidate candidate = createCandidate(2315, List.of(titleName));
+        TeacherVoteToken token = teacherVoteTokenService.createToken("Test teacher");
+        Voter voter = new Voter(UUID.randomUUID().toString());
+        voter.setVerified(true);
+        Long voterId = voterRepository.save(voter).getId();
+        MockHttpSession studentSession = new MockHttpSession();
+        studentSession.setAttribute("verifiedStudentId", voterId);
+        MockHttpSession teacherSession = teacherSession(token);
+        Instant deadline = Instant.ofEpochSecond(Instant.now().plusSeconds(600).getEpochSecond());
+
+        try {
+            electionSettingService.updateSetting(deadline, false);
+            electionSettingService.closeVotingOnStartup();
+            assertThat(electionSettingService.getSetting().getVotingDeadline()).isEqualTo(deadline);
+            assertThat(electionSettingService.isVotingClosed()).isTrue();
+            assertThat(titleController.vote(titleName, candidate.getId(), studentSession).getStatusCode())
+                    .isEqualTo(HttpStatus.FORBIDDEN);
+            assertThat(titleController.teacherVote(titleName, candidate.getId(), teacherSession).getStatusCode())
+                    .isEqualTo(HttpStatus.FORBIDDEN);
+            assertThat(titleController.teacherVoteAll(titleName, teacherSession).getStatusCode())
+                    .isEqualTo(HttpStatus.FORBIDDEN);
+            assertThat(titleTableService.getTitleVoteTotals(findTitle(titleName))).containsEntry("total", 0);
+
+            electionSettingService.updateSetting(deadline.plusSeconds(60), null);
+            assertThat(electionSettingService.isVotingClosed()).isTrue();
+            electionSettingService.updateSetting(deadline, false);
+            assertThat(titleController.vote(titleName, candidate.getId(), studentSession).getStatusCode())
+                    .isEqualTo(HttpStatus.OK);
+            assertThat(titleController.teacherVote(titleName, candidate.getId(), teacherSession).getStatusCode())
+                    .isEqualTo(HttpStatus.OK);
+            assertThat(titleTableService.getTitleVoteTotals(findTitle(titleName)))
+                    .containsEntry("student", 1).containsEntry("teacher", 1);
+
+            electionSettingService.updateSetting(Instant.now().minusSeconds(60), false);
+            electionSettingService.updateSetting(null, null);
+            assertThat(electionSettingService.isVotingClosed()).isTrue();
+        } finally {
+            electionSettingService.updateSetting(null, true);
+            teacherVoteTokenService.deleteToken(token.getId());
+            voterRepository.deleteById(voterId);
             candidateController.deleteCandidate(candidate.getId());
             titleController.deleteTitle(findTitle(titleName).getId());
         }
