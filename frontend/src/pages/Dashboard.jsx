@@ -13,6 +13,23 @@ import CandidateGallery from "../components/CandidateGallery";
 const API_URL = "/api/candidates";
 const TITLES_API_URL = "/api/titles";
 
+const PHOTO_TYPES = new Map([
+    ["jpg", "image/jpeg"], ["jpeg", "image/jpeg"], ["png", "image/png"], ["gif", "image/gif"],
+    ["bmp", "image/bmp"], ["webp", "image/webp"], ["avif", "image/avif"], ["heic", "image/heic"], ["heif", "image/heif"],
+]);
+const PHOTO_ACCEPT = Array.from(PHOTO_TYPES.keys(), extension => `.${extension}`).join(",");
+const PHOTO_MIME_TYPES = new Set([...PHOTO_TYPES.values(), "image/jpg"]);
+const PHOTO_TYPE_ERROR = "SVG files are not supported. Choose a JPEG, PNG, GIF, BMP, WebP, AVIF, HEIC, or HEIF photo.";
+
+function candidatePhotoBlob(file) {
+    if (/\.svgz?$/i.test(file.name)) return null;
+    const type = file.type.toLowerCase();
+    if (PHOTO_MIME_TYPES.has(type)) return file;
+    if (type && type !== "application/octet-stream") return null;
+    const fallback = PHOTO_TYPES.get(file.name.split(".").pop().toLowerCase());
+    return fallback ? file.slice(0, file.size, fallback) : null;
+}
+
 function Dashboard() {
     const [candidates, setCandidates] = useState([]);
     const [candidateSearch, setCandidateSearch] = useState("");
@@ -109,7 +126,7 @@ function Dashboard() {
             setIsSavingSchedule(true);
             setError("");
             const targetIso = customIso !== null ? customIso : (deadlineInput ? new Date(deadlineInput).toISOString() : "");
-            const res = await saveVotingTime({ deadline: targetIso, closed: false });
+            const res = await saveVotingTime({ deadline: targetIso });
             setVotingSchedule(res);
             setSuccessMessage("Voting schedule saved successfully.");
         } catch (err) {
@@ -120,12 +137,12 @@ function Dashboard() {
     };
 
     const handleCloseVotingNow = async () => {
-        const confirmed = window.confirm("Are you sure you want to immediately close student voting? Students will no longer be able to submit votes.");
+        const confirmed = window.confirm("Close voting for all students and teachers now?");
         if (!confirmed) return;
         try {
             setIsSavingSchedule(true);
             setError("");
-            const res = await saveVotingTime({ deadline: new Date().toISOString(), closed: true });
+            const res = await saveVotingTime({ deadline: votingSchedule?.deadline || "", closed: true });
             setVotingSchedule(res);
             setSuccessMessage("Voting has been closed immediately.");
         } catch (err) {
@@ -139,12 +156,30 @@ function Dashboard() {
         try {
             setIsSavingSchedule(true);
             setError("");
-            const res = await saveVotingTime({ deadline: "", closed: false });
+            const res = await saveVotingTime({ deadline: "" });
             setVotingSchedule(res);
             setDeadlineInput("");
-            setSuccessMessage("Voting deadline removed. Voting is now open without timer.");
+            setSuccessMessage("Voting deadline removed.");
         } catch (err) {
             setError(err.message || "Could not clear deadline.");
+        } finally {
+            setIsSavingSchedule(false);
+        }
+    };
+
+    const handleOpenVoting = async () => {
+        try {
+            setIsSavingSchedule(true);
+            setError("");
+            const currentDeadline = votingSchedule?.deadline;
+            const serverNow = Date.now() + (votingSchedule?.serverTimeOffset || 0);
+            const deadline = Date.parse(currentDeadline) > serverNow ? currentDeadline : "";
+            const res = await saveVotingTime({ deadline, closed: false });
+            setVotingSchedule(res);
+            if (!res.deadline) setDeadlineInput("");
+            setSuccessMessage(res.isClosed ? "The deadline has passed. Set a new deadline before opening." : "Voting is open.");
+        } catch (err) {
+            setError(err.message || "Could not open voting.");
         } finally {
             setIsSavingSchedule(false);
         }
@@ -346,10 +381,9 @@ function Dashboard() {
             return;
         }
 
-        const isImage = file.type.startsWith("image/") || /\.(png|jpe?g|gif|bmp|webp|svg)$/i.test(file.name);
-
-        if (!isImage) {
-            setCandidateFormError("Please choose a valid image file.");
+        const photo = candidatePhotoBlob(file);
+        if (!photo) {
+            setCandidateFormError(PHOTO_TYPE_ERROR);
             event.target.value = "";
             return;
         }
@@ -364,7 +398,7 @@ function Dashboard() {
         reader.onerror = () => {
             setCandidateFormError("Failed to read the selected photo file.");
         };
-        reader.readAsDataURL(file);
+        reader.readAsDataURL(photo);
     };
 
     const handleRemoveMainPhoto = () => {
@@ -379,18 +413,18 @@ function Dashboard() {
         const files = Array.from(event.target.files || []);
         if (files.length === 0) return;
 
-        const invalidFile = files.find((file) => !file.type.startsWith("image/") && !/\.(png|jpe?g|gif|bmp|webp|svg)$/i.test(file.name));
-        if (invalidFile) {
-            setCandidateFormError("Gallery images must be valid image files.");
+        const photos = files.map(candidatePhotoBlob);
+        if (photos.some(photo => !photo)) {
+            setCandidateFormError(PHOTO_TYPE_ERROR);
             event.target.value = "";
             return;
         }
 
-        Promise.all(files.map((file) => new Promise((resolve, reject) => {
+        Promise.all(photos.map((photo) => new Promise((resolve, reject) => {
             const reader = new FileReader();
             reader.onload = () => resolve(reader.result);
             reader.onerror = reject;
-            reader.readAsDataURL(file);
+            reader.readAsDataURL(photo);
         }))).then((newImages) => {
             setCandidateFormError("");
             setGalleryImages((prev) => [...prev, ...newImages]);
@@ -699,7 +733,7 @@ function Dashboard() {
                         </div>
                         <div className="dashboard-header-tools">
                             <span className="election-status" data-open={Boolean(votingSchedule && !isVotingClosed)}>
-                                {votingSchedule ? (isVotingClosed ? "Student voting closed" : "Student voting open") : "Schedule unavailable"}
+                                {votingSchedule ? (isVotingClosed ? "Voting closed" : "Voting open") : "Schedule unavailable"}
                             </span>
                             <button type="button" className="secondary-button" onClick={refreshDashboard} disabled={isRefreshing}>
                                 {isRefreshing ? "Refreshing…" : "Refresh"}
@@ -776,7 +810,7 @@ function Dashboard() {
 
                         <h2>Voting Deadline & Timer</h2>
                         <p className="dashboard-subtitle" style={{ margin: "4px 0 0" }}>
-                            Set an automatic timer after which student votes will be disabled across all categories.
+                            Voting starts closed after a server restart. Set a deadline, then open voting when students and teachers are ready.
                         </p>
                     </div>
                     <div className={`voting-status-badge ${isVotingClosed ? "is-closed" : (votingSchedule?.deadline ? "is-scheduled" : "is-open")}`}>
@@ -830,23 +864,29 @@ function Dashboard() {
                             type="button"
                             className="delete-button"
                             onClick={handleCloseVotingNow}
-                            disabled={isSavingSchedule || isVotingClosed}
-                            title="Immediately disable voting for all students"
+                            disabled={isSavingSchedule || !votingSchedule || isVotingClosed}
+                            title="Immediately close both ballots"
                         >
                             <i className="fa-solid fa-lock" aria-hidden="true" />
                             Close Voting Now
                         </button>
 
-                        {(votingSchedule?.deadline || isVotingClosed) && (
+                        {votingSchedule && isVotingClosed && (
+                            <button type="button" className="secondary-button" onClick={handleOpenVoting} disabled={isSavingSchedule}>
+                                <i className="fa-solid fa-unlock" aria-hidden="true" />
+                                Open Voting
+                            </button>
+                        )}
+
+                        {votingSchedule?.deadline && (
                             <button
                                 type="button"
                                 className="secondary-button"
                                 onClick={handleClearDeadline}
                                 disabled={isSavingSchedule}
-                                title="Remove deadline and reopen voting"
+                                title="Remove the deadline"
                             >
-                                <i className="fa-solid fa-unlock" aria-hidden="true" />
-                                Reopen / Clear Timer
+                                Clear Deadline
                             </button>
                         )}
                     </div>
@@ -942,7 +982,7 @@ function Dashboard() {
                                 </label>
 
                                 <label className="photo-upload">
-                                    <span className="photo-upload-title">Photo (all image types)</span>
+                                    <span className="photo-upload-title">Candidate photo</span>
                                     <span className="photo-upload-box">
                                         <span className="upload-icon">⇪</span>
                                         <span>{selectedFileName || (formData.photo ? "Change photo" : "Upload candidate photo")}</span>
@@ -950,7 +990,7 @@ function Dashboard() {
                                     <input
                                         ref={photoInputRef}
                                         type="file"
-                                        accept="image/*"
+                                        accept={PHOTO_ACCEPT}
                                         onChange={handlePhotoChange}
                                         className="photo-input"
                                     />
@@ -965,7 +1005,7 @@ function Dashboard() {
                                     <input
                                         ref={galleryInputRef}
                                         type="file"
-                                        accept="image/*"
+                                        accept={PHOTO_ACCEPT}
                                         multiple
                                         onChange={handleGalleryChange}
                                         className="photo-input"

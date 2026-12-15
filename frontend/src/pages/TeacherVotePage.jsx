@@ -4,6 +4,7 @@ import { useLocation } from "react-router-dom";
 import logo from "./img/logo1.png";
 import "./TeacherVotePage.css";
 import CandidateGallery from "../components/CandidateGallery";
+import { fetchVotingTime, useVotingCountdown } from "../utils/votingTime";
 
 const TITLES_API_URL = "/api/titles";
 const CANDIDATES_API_URL = "/api/candidates";
@@ -15,6 +16,8 @@ function TeacherVotePage() {
     const [candidates, setCandidates] = useState([]);
     const [loading, setLoading] = useState(true);
     const [verified, setVerified] = useState(false);
+    const [votingSchedule, setVotingSchedule] = useState(null);
+    const { isVotingClosed } = useVotingCountdown(votingSchedule);
     const [status, setStatus] = useState("Checking teacher token...");
     const [activeGender, setActiveGender] = useState("Male");
     const [votedTitles, setVotedTitles] = useState([]);
@@ -62,9 +65,10 @@ function TeacherVotePage() {
                 }
                 const verification = await verifyResponse.json();
 
-                const [titlesResponse, candidatesResponse] = await Promise.all([
+                const [titlesResponse, candidatesResponse, schedule] = await Promise.all([
                     apiFetch(TITLES_API_URL, { credentials: "include" }),
                     apiFetch(CANDIDATES_API_URL, { credentials: "include" }),
+                    fetchVotingTime(),
                 ]);
                 if (!titlesResponse.ok || !candidatesResponse.ok) {
                     throw new Error("Unable to load teacher voting data.");
@@ -74,6 +78,7 @@ function TeacherVotePage() {
                     setTitles(await titlesResponse.json());
                     setCandidates(await candidatesResponse.json());
                     setVotedTitles(verification.votedTitles || []);
+                    setVotingSchedule(schedule);
                     setVerified(true);
                     setStatus("Verified teacher ballot");
                 }
@@ -105,6 +110,7 @@ function TeacherVotePage() {
     );
 
     const handleVote = async (title, candidate) => {
+        if (isVotingClosed) return;
         const titleKey = title.name.toLowerCase();
         if (votedTitles.some((item) => item.toLowerCase() === titleKey)) {
             showAlert("error", `You already voted in ${title.name}.`);
@@ -124,6 +130,9 @@ function TeacherVotePage() {
             );
             if (!response.ok) {
                 const message = await response.text();
+                if (response.status === 403 && message === "Voting is closed.") {
+                    setVotingSchedule(current => ({ ...current, isClosed: true }));
+                }
                 if (response.status === 409) {
                     setVotedTitles((current) => current.some((item) => item.toLowerCase() === titleKey)
                         ? current
@@ -166,7 +175,7 @@ function TeacherVotePage() {
                 <div>
                     <span>MTU Science And Tech Club</span>
                     <h1>Teacher Voting</h1>
-                    <p><i />{status} · Votes count separately from student votes</p>
+                    <p role="status"><i />{isVotingClosed ? "Voting is closed" : status}</p>
                 </div>
             </header>
 
@@ -212,7 +221,7 @@ function TeacherVotePage() {
                                                 <button
                                                     key={title.id}
                                                     type="button"
-                                                    disabled={titleVoted || Boolean(submittingKey)}
+                                                    disabled={titleVoted || isVotingClosed || Boolean(submittingKey)}
                                                     className={titleVoted ? "voted" : ""}
                                                     onClick={() => handleVote(title, candidate)}
                                                 >

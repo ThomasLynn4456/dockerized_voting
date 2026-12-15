@@ -25,7 +25,7 @@ function AppContent() {
 
                 {/* Public pages */}
                 <Route path="/" element={<Welcome />} />
-                <Route path="/welcome" element={<Welcome />} />
+                <Route path="/welcome" element={<Welcome resumeSession />} />
                 <Route path="/about" element={<About />} />
                 <Route path="/login" element={<Login />} />
 
