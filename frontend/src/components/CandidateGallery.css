@@ -3,16 +3,23 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 30%, #172454 0%, #080e2a 100%);
   border-radius: inherit;
-  user-select: none;
+  background: #e9efeb;
 }
 
-.gallery-viewport {
+.candidate-gallery .gallery-viewport {
+  display: block;
   position: relative;
   width: 100%;
   height: 100%;
+  padding: 0;
   overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  color: inherit;
+  background: transparent;
+  cursor: zoom-in;
+  touch-action: pan-y;
 }
 
 .gallery-image-main {
@@ -20,160 +27,162 @@
   height: 100%;
   display: block;
   object-fit: cover;
-  object-position: center 15%;
-  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), filter 0.4s ease;
-  animation: gallery-fade-in 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  object-position: center 22%;
 }
 
-@keyframes gallery-fade-in {
-  from {
-    opacity: 0.7;
-    transform: scale(1.04);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.candidate-gallery:hover .gallery-image-main {
-  transform: scale(1.05);
-}
-
-.gallery-vignette {
+.candidate-gallery::after {
   position: absolute;
-  inset: 0;
+  z-index: 1;
+  inset: 42% 0 0;
+  background: linear-gradient(180deg, transparent, #10251f38);
+  content: "";
   pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    rgba(2, 6, 24, 0.3) 0%,
-    transparent 20%,
-    transparent 60%,
-    rgba(2, 6, 24, 0.75) 100%
-  );
-  box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.3);
 }
 
-/* Gallery Photo Count Badge */
+.candidate-gallery[data-ready="false"]::after { content: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .gallery-image-main { animation: gallery-photo-enter 220ms ease-out both; }
+  .gallery-expand, .candidate-gallery .gallery-arrow { transition: color 160ms, background-color 160ms, transform 160ms; }
+}
+
+@keyframes gallery-photo-enter {
+  from { opacity: .72; transform: scale(1.015); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .candidate-gallery .gallery-viewport:hover .gallery-image-main { transform: scale(1.025); transition: transform 350ms ease; }
+}
+
+.gallery-placeholder {
+  position: relative;
+  isolation: isolate;
+  gap: 12px;
+  display: grid;
+  height: 100%;
+  min-height: 100px;
+  justify-items: center;
+  align-content: center;
+  color: #425750;
+  background:
+    radial-gradient(ellipse at 50% 45%, #ffffffb8 0, #ffffff00 49%),
+    linear-gradient(145deg, #e5eee8, #dce8e0);
+  font: 600 var(--text-small)/var(--leading-label) var(--font-ui);
+}
+
+.gallery-placeholder::before,
+.gallery-placeholder::after { display: block; content: ""; background: #9eb5a8; }
+.gallery-placeholder::before { width: 48px; aspect-ratio: 1; border: 5px solid #d2e0d6; border-radius: 50%; box-shadow: 0 0 0 1px #8ca596; }
+.gallery-placeholder::after { width: 104px; height: 48px; border: 5px solid #d2e0d6; border-radius: 56px 56px 20px 20px; box-shadow: 0 0 0 1px #8ca596; }
+
 .gallery-count-badge {
   position: absolute;
-  top: 10px;
+  z-index: 2;
+  top: auto;
+  bottom: 10px;
   left: 10px;
-  z-index: 4;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 9px;
-  border-radius: 20px;
-  background: rgba(8, 14, 38, 0.72);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 225, 145, 0.35);
-  color: #ffe6a3;
-  font-family: Arial, sans-serif;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  padding: 5px 9px;
+  border: 1px solid #ffffff45;
+  border-radius: 999px;
+  color: #fff;
+  background: #142c25e8;
+  font: 650 var(--text-caption)/var(--leading-label) var(--font-ui);
   pointer-events: none;
 }
 
-.gallery-badge-icon {
-  width: 12px;
-  height: 12px;
-  opacity: 0.9;
+.gallery-expand,
+.candidate-gallery .gallery-arrow,
+.candidate-gallery .gallery-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #fff8;
+  border-radius: 10px;
+  color: #fff;
+  background: #142c25e8;
+  font: 500 1.375rem/1 system-ui, sans-serif;
 }
 
-/* Gallery Navigation Arrows */
-.gallery-arrow {
+.gallery-expand { position: absolute; z-index: 2; right: 10px; bottom: 10px; pointer-events: none; border-radius: 50%; }
+
+.candidate-gallery .gallery-arrow {
   position: absolute;
+  z-index: 2;
   top: 50%;
   transform: translateY(-50%);
-  width: 34px;
-  height: 34px;
-  z-index: 5;
+  cursor: pointer;
+  font: 500 1.85rem/1 Arial, sans-serif;
+}
+
+.gallery-arrow.previous { left: 10px; }
+.gallery-arrow.next { right: 10px; }
+
+.candidate-gallery .gallery-viewport:is(:hover, :focus-visible) .gallery-expand,
+.candidate-gallery :is(.gallery-arrow, .gallery-close):is(:hover, :focus-visible) {
+  color: #19352b;
+  background: #f6faf7;
+}
+
+.candidate-gallery :is(.gallery-viewport, .gallery-arrow, .gallery-close):focus-visible {
+  outline: 3px solid #ffdf96;
+  outline-offset: -4px;
+}
+
+.gallery-lightbox {
+  position: fixed;
+  inset: 0;
+  width: min(900px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid #63766f;
+  border-radius: 16px;
+  color: #f5faf7;
+  background: #142a24;
+  font: 400 var(--text-body)/var(--leading-body) var(--font-ui);
+  text-align: left;
+}
+
+.gallery-lightbox::backdrop { background: #0b1715c9; }
+.gallery-lightbox-content { padding: 12px; }
+
+.gallery-lightbox-content header {
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: 50%;
-  color: #ffffff;
-  background: rgba(7, 14, 38, 0.65);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  cursor: pointer;
-  opacity: 0.65;
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
 }
 
-.candidate-gallery:hover .gallery-arrow {
-  opacity: 0.95;
+.gallery-lightbox-content h2 { font-size: 1.125rem; overflow-wrap: anywhere; }
+.gallery-lightbox-content p { color: #c6d6cf; font-size: 0.875rem; }
+.candidate-gallery .gallery-close { flex-shrink: 0; cursor: pointer; }
+
+.gallery-lightbox-photo {
+  position: relative;
+  height: min(70dvh, 680px);
+  border-radius: 8px;
+  overflow: hidden;
+  background: #0d1b17;
+  touch-action: pan-y;
 }
 
-.gallery-arrow:hover {
-  opacity: 1 !important;
-  background: rgba(226, 178, 62, 0.85);
-  color: #0d1633;
-  border-color: #ffd777;
-  transform: translateY(-50%) scale(1.1);
-  box-shadow: 0 8px 20px rgba(226, 178, 62, 0.35);
+.gallery-lightbox-photo .gallery-image-main { object-fit: contain; object-position: center; }
+
+@media (max-height: 520px) {
+  .gallery-lightbox-photo { height: 60dvh; }
 }
 
-.gallery-arrow:active {
-  transform: translateY(-50%) scale(0.95);
-}
-
-.gallery-arrow.previous {
-  left: 8px;
-}
-
-.gallery-arrow.next {
-  right: 8px;
-}
-
-.arrow-svg {
-  width: 18px;
-  height: 18px;
-  display: block;
-}
-
-/* Gallery Dot Indicators */
-.gallery-dots {
-  position: absolute;
-  right: 0;
-  bottom: 12px;
-  left: 0;
-  z-index: 4;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 6px;
-  pointer-events: none;
-}
-
-.gallery-dot-btn {
-  width: 7px;
-  height: 7px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.45);
-  cursor: pointer;
-  pointer-events: auto;
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
-}
-
-.gallery-dot-btn:hover {
-  background: rgba(255, 255, 255, 0.85);
-  transform: scale(1.2);
-}
-
-.gallery-dot-btn.active {
-  width: 22px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #ffe08a, #f3b941);
-  box-shadow: 0 0 10px rgba(243, 185, 65, 0.6);
+@media (max-width: 530px) {
+  .gallery-expand, .candidate-gallery .gallery-arrow { width: 46px; height: 46px; }
+  .gallery-expand { right: 8px; bottom: 8px; }
+  .candidate-gallery .gallery-arrow { background: #142c25c7; }
+  .gallery-arrow.previous { left: 8px; }
+  .gallery-arrow.next { right: 8px; }
+  .gallery-lightbox { width: calc(100% - 16px); max-height: calc(100dvh - 16px); border-radius: 14px; }
+  .gallery-lightbox-content { padding: 10px; }
+  .gallery-lightbox-photo { height: min(66dvh, 620px); border-radius: 10px; }
 }

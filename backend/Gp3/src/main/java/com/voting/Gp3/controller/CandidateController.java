@@ -2,6 +2,7 @@ package com.voting.Gp3.controller;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -142,16 +143,26 @@ public class CandidateController {
 
     @GetMapping("/candidates")
     public List<Candidate> getCandidates() {
+        List<Candidate> candidates = candidateRepository.findAll();
+        if (candidates.isEmpty() || (titleTableService == null && titleRepository == null)) {
+            return candidates;
+        }
+
         Map<Long, Candidate> candidateMap = new LinkedHashMap<>();
+        Map<Long, List<String>> galleries = new HashMap<>();
+        if (candidateImageRepository != null) {
+            for (var image : candidateImageRepository.findGalleryPaths()) {
+                galleries.computeIfAbsent(image.getCandidateId(), id -> new ArrayList<>()).add(image.getImagePath());
+            }
+        }
+        for (Candidate candidate : candidates) {
+            Candidate copy = copyCandidate(candidate);
+            copy.setGallery(galleries.get(copy.getId()));
+            candidateMap.put(copy.getId(), copy);
+        }
 
         if (titleTableService != null) {
             List<Title> allTitles = titleRepository.findAll();
-            for (Candidate candidate : candidateRepository.findAll()) {
-                Candidate existing = copyCandidate(candidate);
-                addGallery(existing);
-                candidateMap.put(candidate.getId(), existing);
-            }
-
             for (Title title : allTitles) {
                 for (var row : titleTableService.rows(title)) {
                     Long candidateId = ((Number) row.get("candidate_id")).longValue();
@@ -180,16 +191,11 @@ public class CandidateController {
             return new ArrayList<>(candidateMap.values());
         }
 
-        if (titleRepository == null) {
-            return candidateRepository.findAll();
-        }
-
-        for (Candidate candidate : candidateRepository.findAll()) {
-            Candidate existing = candidateMap.computeIfAbsent(candidate.getId(), id -> copyCandidate(candidate));
-            addGallery(existing);
+        for (Candidate candidate : candidates) {
+            Candidate existing = candidateMap.get(candidate.getId());
             List<TitleCandidate> links = titleCandidateRepository.findByCandidate(candidate);
             if (links.isEmpty()) {
-                existing.getTitles().add(candidate.getCategory() == null ? "General" : candidate.getCategory());
+                existing.getTitles().add(existing.getCategory() == null ? "General" : existing.getCategory());
                 continue;
             }
 
@@ -208,12 +214,6 @@ public class CandidateController {
         }
 
         return new ArrayList<>(candidateMap.values());
-    }
-
-    private void addGallery(Candidate candidate) {
-        if (candidateImageRepository == null || candidate == null) return;
-        candidate.setGallery(candidateImageRepository.findAllByCandidateOrderByDisplayOrderAscIdAsc(candidate).stream()
-            .map(image -> image.getImagePath()).toList());
     }
 
     @GetMapping("/candidates/{id}/images")

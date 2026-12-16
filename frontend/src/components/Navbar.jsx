@@ -1,39 +1,50 @@
+import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { ballotThemeStyle, navbarColorStyle } from "../utils/ballotAppearance";
 import "./Navbar.css";
 
-function Navbar() {
-  const location = useLocation();
+const navigation = [
+  { path: "/home", aliases: ["/student", "/"], icon: "⌂", label: "Home" },
+  { path: "/boy", aliases: ["/student/boy"], figure: "boy", label: "Boys" },
+  { path: "/girl", aliases: ["/student/girl"], figure: "girl", label: "Girls" },
+  { path: "/result", aliases: ["/student/result"], icon: "▥", label: "Results" },
+  { path: "/about", aliases: [], icon: "ⓘ", label: "About" },
+];
 
-  const isCurrent = (path) => location.pathname.toLowerCase() === path.toLowerCase();
+export default function Navbar({ theme, color, preview = false }) {
+  const { pathname } = useLocation();
+  const [previewPath, setPreviewPath] = useState("/boy");
+  const path = preview ? previewPath : pathname.toLowerCase().replace(/\/$/, "") || "/";
 
   return (
-    <nav className="navbar">
-      <Link to="/home" className={`nav-item ${isCurrent("/home") || isCurrent("/student") || isCurrent("/") ? "active" : ""}`}>
-        <i className="fa-solid fa-house"></i>
-        <span>Home</span>
-      </Link>
+    <nav
+      className={preview ? "navbar navbar-preview" : "navbar"}
+      aria-label={preview ? "Student navigation preview" : "Student navigation"}
+      data-ballot-theme={theme?.id}
+      style={{ ...(theme && ballotThemeStyle(theme)), ...navbarColorStyle(color) }}
+    >
+      {navigation.map((item) => {
+        const isCurrent = item.path === path || item.aliases.includes(path);
+        const className = isCurrent ? "nav-item active" : "nav-item";
+        const contents = (
+          <>
+            <span className="nav-glyph" aria-hidden="true">
+              {item.figure ? <span className="nav-person" data-figure={item.figure} /> : item.icon}
+            </span>
+            <span>{item.label}</span>
+          </>
+        );
 
-      <Link to="/boy" className={`nav-item ${isCurrent("/boy") || isCurrent("/student/boy") ? "active" : ""}`}>
-        <i className="fa-solid fa-user"></i>
-        <span>Boy</span>
-      </Link>
-
-      <Link to="/girl" className={`nav-item ${isCurrent("/girl") || isCurrent("/student/girl") ? "active" : ""}`}>
-        <i className="fa-solid fa-user"></i>
-        <span>Girl</span>
-      </Link>
-
-      <Link to="/result" className={`nav-item ${isCurrent("/result") || isCurrent("/student/result") ? "active" : ""}`}>
-        <i className="fa-solid fa-chart-simple"></i>
-        <span>Result</span>
-      </Link>
-
-      <Link to="/about" className={`nav-item ${isCurrent("/about") ? "active" : ""}`}>
-        <i className="fa-solid fa-circle-info"></i>
-        <span>About</span>
-      </Link>
+        return preview ? (
+          <button key={item.path} type="button" className={className} aria-pressed={isCurrent} onClick={() => setPreviewPath(item.path)}>
+            {contents}
+          </button>
+        ) : (
+          <Link key={item.path} to={item.path} className={className} aria-current={isCurrent ? "page" : undefined}>
+            {contents}
+          </Link>
+        );
+      })}
     </nav>
   );
 }
-
-export default Navbar;

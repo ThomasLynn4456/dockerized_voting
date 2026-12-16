@@ -20,44 +20,62 @@ class VoterSchemaCompatibilityTest {
     @Autowired VoterSchemaCompatibility compatibility;
 
     @Test
-    void upgradingAnExistingDatabasePreservesStudentsAndVotesAndAllowsPhoneOnlyRegistration() {
-        for (String column : List.of("username", "major")) {
-            Integer exists = jdbc.queryForObject("""
-                    SELECT COUNT(*) FROM information_schema.COLUMNS
-                    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'voter' AND COLUMN_NAME = ?
-                    """, Integer.class, column);
-            if (exists == 0) jdbc.execute("ALTER TABLE voter ADD COLUMN " + column + " VARCHAR(255) NOT NULL DEFAULT ''");
-            else jdbc.execute("ALTER TABLE voter MODIFY COLUMN " + column + " VARCHAR(255) NOT NULL DEFAULT ''");
+    void legacyTelegramLinksConsolidateVoteHistoryAndAllowTelegramOnlyRegistration() {
+        for (String column : List.of("phone_number", "username", "major", "telegram_chat_id")) {
+            if (!hasColumn(column)) jdbc.execute("ALTER TABLE voter ADD COLUMN " + column + " VARCHAR(255) NULL");
         }
-        String oldPhone = UUID.randomUUID().toString();
-        String newPhone = UUID.randomUUID().toString();
-        jdbc.update("INSERT INTO voter (phone_number, username, major, verified, has_voted) VALUES (?, ?, ?, true, true)",
-                oldPhone, "Existing student", "Existing major");
-        Long oldId = voters.findByPhoneNumber(oldPhone).orElseThrow().getId();
-        jdbc.update("INSERT INTO voter_voted_titles (voter_id, title_name) VALUES (?, ?)", oldId, "Preserved title");
+        for (String column : List.of("phone_number", "username", "major")) {
+            jdbc.execute("ALTER TABLE voter MODIFY COLUMN " + column + " VARCHAR(255) NOT NULL DEFAULT ''");
+        }
+
+        String account = UUID.randomUUID().toString();
+        String newAccount = UUID.randomUUID().toString();
+        Long originalId = legacyVoter(account, false, "king");
+        Long duplicateId = legacyVoter(account, true, "smart");
+        Long unlinkedId = legacyVoter(null, true, "popular");
         try {
-            compatibility.run(null);
-            compatibility.run(null);
-            Voter existing = voters.findByPhoneNumber(oldPhone).orElseThrow();
-            assertThat(existing.getId()).isEqualTo(oldId);
+            compatibility.afterSingletonsInstantiated();
+            compatibility.afterSingletonsInstantiated();
+
+            Voter existing = voters.findByTelegramAccountId(account).orElseThrow();
+            assertThat(existing.getId()).isEqualTo(originalId);
             assertThat(existing.isVerified()).isTrue();
             assertThat(existing.isHasVoted()).isTrue();
-            assertThat(existing.getVotedTitles()).containsExactly("Preserved title");
-            assertThat(jdbc.queryForObject("SELECT username FROM voter WHERE id = ?", String.class, oldId))
+            assertThat(existing.getVotedTitles()).containsExactlyInAnyOrder("king", "smart");
+            assertThat(voters.findById(duplicateId).orElseThrow().getVotedTitles()).containsExactly("smart");
+            assertThat(voters.findById(unlinkedId).orElseThrow().getVotedTitles()).containsExactly("popular");
+            assertThat(voters.findById(unlinkedId).orElseThrow().getTelegramAccountId()).isNull();
+            assertThat(jdbc.queryForObject("SELECT telegram_chat_id FROM voter WHERE id = ?", String.class, duplicateId))
+                    .isEqualTo(account);
+            assertThat(jdbc.queryForObject("SELECT username FROM voter WHERE id = ?", String.class, originalId))
                     .isEqualTo("Existing student");
-            Voter fresh = voters.saveAndFlush(new Voter(newPhone));
-            assertThat(fresh.getId()).isNotNull();
-            for (String column : List.of("username", "major")) {
-                assertThat(jdbc.queryForObject("""
-                        SELECT IS_NULLABLE FROM information_schema.COLUMNS
-                        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'voter' AND COLUMN_NAME = ?
-                        """, String.class, column)).isEqualTo("YES");
+
+            Voter fresh = voters.saveAndFlush(new Voter(newAccount));
+            for (String column : List.of("phone_number", "username", "major")) {
                 assertThat(jdbc.queryForObject("SELECT " + column + " FROM voter WHERE id = ?", String.class, fresh.getId()))
                         .isNull();
             }
         } finally {
-            voters.findByPhoneNumber(oldPhone).ifPresent(voters::delete);
-            voters.findByPhoneNumber(newPhone).ifPresent(voters::delete);
+            voters.deleteAllById(List.of(originalId, duplicateId, unlinkedId));
+            voters.findByTelegramAccountId(newAccount).ifPresent(voters::delete);
         }
+    }
+
+    private boolean hasColumn(String column) {
+        return jdbc.queryForObject("""
+                SELECT COUNT(*) FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'voter' AND COLUMN_NAME = ?
+                """, Integer.class, column) > 0;
+    }
+
+    private Long legacyVoter(String account, boolean verified, String title) {
+        String phone = UUID.randomUUID().toString();
+        jdbc.update("""
+                INSERT INTO voter (phone_number, username, major, telegram_chat_id, verified, has_voted)
+                VALUES (?, 'Existing student', 'Existing major', ?, ?, ?)
+                """, phone, account, verified, verified);
+        Long id = jdbc.queryForObject("SELECT id FROM voter WHERE phone_number = ?", Long.class, phone);
+        jdbc.update("INSERT INTO voter_voted_titles (voter_id, title_name) VALUES (?, ?)", id, title);
+        return id;
     }
 }

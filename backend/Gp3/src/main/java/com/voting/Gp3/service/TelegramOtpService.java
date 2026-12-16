@@ -13,6 +13,7 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -74,6 +75,9 @@ public class TelegramOtpService {
                 this.cachedBotUsername = username;
                 return "https://t.me/" + username + "?start=" + token;
             }
+        } catch (ResourceAccessException ex) {
+            log.warn("Could not reach Telegram during bot lookup.");
+            throw new IllegalStateException("Couldn’t reach Telegram. Try connecting again shortly.");
         } catch (RestClientException ex) {
             log.warn("Unable to get Telegram bot username.");
         }

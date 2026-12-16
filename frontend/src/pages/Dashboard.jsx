@@ -1,17 +1,22 @@
 import apiFetch from "../services/apiFetch";
 import CategoryVoteTables from "../components/CategoryVoteTables";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { buildDashboardResults } from "../utils/dashboardResults";
 import brandLogo from "./img/logo1.png";
 import DashboardIcon from "../components/DashboardIcon";
-import TeacherAccess from "../components/TeacherAccess";
+import BallotAppearance from "../components/BallotAppearance";
+import WelcomeEditor from "../components/WelcomeEditor";
+import VoteWeightEditor from "../components/VoteWeightEditor";
 import "./Dashboard.css";
-import { getVoteRatio, setVoteRatio } from "../utils/voteStore";
-import { fetchVotingTime, saveVotingTime, useVotingCountdown } from "../utils/votingTime";
+import { fetchVoteWeights } from "../services/voteWeights";
+import { saveVotingTime, useVotingSchedule, useVotingCountdown } from "../utils/votingTime";
+import { announceBallotCatalogUpdate } from "../utils/useBallotCatalog";
 import CandidateGallery from "../components/CandidateGallery";
+import { VotingStatus } from "../components/VoterLayout";
 
 const API_URL = "/api/candidates";
 const TITLES_API_URL = "/api/titles";
+const TeacherAccess = lazy(() => import("../components/TeacherAccess"));
 
 const PHOTO_TYPES = new Map([
     ["jpg", "image/jpeg"], ["jpeg", "image/jpeg"], ["png", "image/png"], ["gif", "image/gif"],
@@ -30,11 +35,20 @@ function candidatePhotoBlob(file) {
     return fallback ? file.slice(0, file.size, fallback) : null;
 }
 
+function formatLocalDeadline(value) {
+    if (!value) return "";
+    const date = new Date(value);
+    const pad = (number) => String(number).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 function Dashboard() {
     const [candidates, setCandidates] = useState([]);
     const [candidateSearch, setCandidateSearch] = useState("");
     const [isSavingCandidate, setIsSavingCandidate] = useState(false);
-    const [voteRatio, setVoteRatioState] = useState(getVoteRatio());
+    const [voteRatio, setVoteRatio] = useState(null);
+    const [weightError, setWeightError] = useState("");
+    const weightRequest = useRef(0);
     const photoInputRef = useRef(null);
     const galleryInputRef = useRef(null);
     const [formData, setFormData] = useState({
@@ -64,9 +78,10 @@ function Dashboard() {
     const [backendVoteTotals, setBackendVoteTotals] = useState({ student: 0, teacher: 0, total: 0 });
     const [resultLeaders, setResultLeaders] = useState([]);
     const [isRefreshing, setIsRefreshing] = useState(false);
-    const [votingSchedule, setVotingSchedule] = useState(null);
-    const [deadlineInput, setDeadlineInput] = useState("");
+    const [deadlineDraft, setDeadlineDraft] = useState(null);
     const [isSavingSchedule, setIsSavingSchedule] = useState(false);
+    const { schedule: votingSchedule, scheduleError, refreshSchedule, updateSchedule } = useVotingSchedule();
+    const deadlineInput = deadlineDraft ?? formatLocalDeadline(votingSchedule?.deadline);
     const { countdown: timerCountdown, isVotingClosed } = useVotingCountdown(votingSchedule);
     const [activePanel, setActivePanel] = useState("overview");
 
@@ -94,32 +109,34 @@ function Dashboard() {
         }
     };
 
-    const loadVotingSchedule = async () => {
+    async function loadVoteWeights() {
+        const request = ++weightRequest.current;
+        setWeightError("");
         try {
-            const data = await fetchVotingTime();
-            setVotingSchedule(data);
-            if (data.deadline) {
-                const date = new Date(data.deadline);
-                const pad = (n) => String(n).padStart(2, "0");
-                const localIso = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-                setDeadlineInput(localIso);
-            } else {
-                setDeadlineInput("");
-            }
-        } catch {
-            setVotingSchedule(null);
-            setError("Unable to load the voting schedule.");
+            const weights = await fetchVoteWeights();
+            if (request === weightRequest.current) setVoteRatio(weights);
+        } catch (error) {
+            if (request === weightRequest.current) setWeightError(error.message || "Could not load vote weights.");
         }
-    };
+    }
+
+    function acceptVoteWeights(weights) {
+        weightRequest.current += 1;
+        setWeightError("");
+        setVoteRatio(weights);
+    }
 
     useEffect(() => {
         loadCandidates();
         loadTitles();
-        loadTeacherTokens();
         loadVoteSummary();
         loadPublishedResults();
-        loadVotingSchedule();
+        loadVoteWeights();
     }, []);
+
+    useEffect(() => {
+        if (activePanel === "teachers") loadTeacherTokens();
+    }, [activePanel]);
 
     const handleSaveDeadline = async (customIso = null) => {
         try {
@@ -127,7 +144,8 @@ function Dashboard() {
             setError("");
             const targetIso = customIso !== null ? customIso : (deadlineInput ? new Date(deadlineInput).toISOString() : "");
             const res = await saveVotingTime({ deadline: targetIso });
-            setVotingSchedule(res);
+            updateSchedule(res);
+            setDeadlineDraft(null);
             setSuccessMessage("Voting schedule saved successfully.");
         } catch (err) {
             setError(err.message || "Could not save voting schedule.");
@@ -142,8 +160,8 @@ function Dashboard() {
         try {
             setIsSavingSchedule(true);
             setError("");
-            const res = await saveVotingTime({ deadline: votingSchedule?.deadline || "", closed: true });
-            setVotingSchedule(res);
+            const res = await saveVotingTime({ closed: true });
+            updateSchedule(res);
             setSuccessMessage("Voting has been closed immediately.");
         } catch (err) {
             setError(err.message || "Could not close voting.");
@@ -157,8 +175,8 @@ function Dashboard() {
             setIsSavingSchedule(true);
             setError("");
             const res = await saveVotingTime({ deadline: "" });
-            setVotingSchedule(res);
-            setDeadlineInput("");
+            updateSchedule(res);
+            setDeadlineDraft(null);
             setSuccessMessage("Voting deadline removed.");
         } catch (err) {
             setError(err.message || "Could not clear deadline.");
@@ -171,12 +189,8 @@ function Dashboard() {
         try {
             setIsSavingSchedule(true);
             setError("");
-            const currentDeadline = votingSchedule?.deadline;
-            const serverNow = Date.now() + (votingSchedule?.serverTimeOffset || 0);
-            const deadline = Date.parse(currentDeadline) > serverNow ? currentDeadline : "";
-            const res = await saveVotingTime({ deadline, closed: false });
-            setVotingSchedule(res);
-            if (!res.deadline) setDeadlineInput("");
+            const res = await saveVotingTime({ closed: false });
+            updateSchedule(res);
             setSuccessMessage(res.isClosed ? "The deadline has passed. Set a new deadline before opening." : "Voting is open.");
         } catch (err) {
             setError(err.message || "Could not open voting.");
@@ -187,9 +201,7 @@ function Dashboard() {
 
     const handlePresetTime = (minutes) => {
         const target = new Date(Date.now() + (votingSchedule?.serverTimeOffset || 0) + minutes * 60 * 1000);
-        const pad = (n) => String(n).padStart(2, "0");
-        const localIso = `${target.getFullYear()}-${pad(target.getMonth() + 1)}-${pad(target.getDate())}T${pad(target.getHours())}:${pad(target.getMinutes())}`;
-        setDeadlineInput(localIso);
+        setDeadlineDraft(formatLocalDeadline(target));
         handleSaveDeadline(target.toISOString());
     };
 
@@ -276,6 +288,7 @@ function Dashboard() {
             });
             const responseText = await response.text();
             if (!response.ok) throw new Error(responseText || "Unable to add title.");
+            announceBallotCatalogUpdate();
             setTitles((previous) => [...previous, JSON.parse(responseText)]);
             setNewTitle({ name: "", gender: "Male" });
             setIsTitleDialogOpen(false);
@@ -295,6 +308,7 @@ function Dashboard() {
         try {
             const response = await apiFetch(`${TITLES_API_URL}/${title.id}`, { method: "DELETE" });
             if (!response.ok) throw new Error("Unable to delete title.");
+            announceBallotCatalogUpdate();
             setTitles((previous) => previous.filter((item) => item.id !== title.id));
             await Promise.all([loadCandidates(), loadVoteSummary(), loadPublishedResults()]);
         } catch (deleteError) {
@@ -315,7 +329,7 @@ function Dashboard() {
     };
 
     const publishResultLeader = async (row) => {
-        if (!row.candidateId) {
+        if (!row.candidateId || !voteRatio) {
             return;
         }
 
@@ -356,22 +370,6 @@ function Dashboard() {
         } catch (removeError) {
             setError(removeError.message || "Unable to remove the published result.");
         }
-    };
-
-    const handleVoteRatioChange = (group, value) => {
-        const numericValue = Number(value);
-
-        if (Number.isNaN(numericValue)) {
-            return;
-        }
-
-        const clampedValue = Math.min(100, Math.max(0, numericValue));
-        const nextRatio = group === "student"
-            ? { student: clampedValue, teacher: 100 - clampedValue }
-            : { student: 100 - clampedValue, teacher: clampedValue };
-
-        setVoteRatioState(nextRatio);
-        setVoteRatio(nextRatio);
     };
 
     const handlePhotoChange = (event) => {
@@ -527,6 +525,7 @@ function Dashboard() {
 
         if (isSavingCandidate) return;
         setIsSavingCandidate(true);
+        let candidateSaved = false;
         try {
             const candidateToEdit = editingId !== null
                 ? candidates.find((candidate) => candidate.id === editingId)
@@ -569,6 +568,7 @@ function Dashboard() {
                 const message = serverMessage || `Unable to ${action} candidate (HTTP ${response.status}).`;
                 throw new Error(message);
             }
+            candidateSaved = true;
 
             if (galleryImages.length > 0) {
                 const savedPayload = responseText ? JSON.parse(responseText) : null;
@@ -598,6 +598,7 @@ function Dashboard() {
             console.error("Candidate save failed:", submitError);
             setCandidateFormError(submitError.message || "Something went wrong while saving the candidate.");
         } finally {
+            if (candidateSaved) announceBallotCatalogUpdate();
             setIsSavingCandidate(false);
         }
     };
@@ -647,6 +648,7 @@ function Dashboard() {
                 const responseText = await response.text();
                 throw new Error(responseText || `Unable to delete candidate (HTTP ${response.status}).`);
             }
+            announceBallotCatalogUpdate();
 
             if (editingId === candidateId) {
                 resetForm();
@@ -666,7 +668,7 @@ function Dashboard() {
     const studentVotes = Number(backendVoteTotals.student || 0);
     const teacherVotes = Number(backendVoteTotals.teacher || 0);
     const { leaders: titleLeaderRows, rankings: allTitleResultRows } = useMemo(
-        () => buildDashboardResults(titles, candidates, resultLeaders, voteRatio),
+        () => voteRatio ? buildDashboardResults(titles, candidates, resultLeaders, voteRatio) : { leaders: [], rankings: [] },
         [titles, candidates, resultLeaders, voteRatio]
     );
 
@@ -677,10 +679,11 @@ function Dashboard() {
             await Promise.all([
                 loadCandidates(),
                 loadTitles(),
-                loadTeacherTokens(),
+                activePanel === "teachers" && loadTeacherTokens(),
                 loadVoteSummary(),
                 loadPublishedResults(),
-                loadVotingSchedule(),
+                refreshSchedule(),
+                loadVoteWeights(),
             ]);
         } finally {
             setIsRefreshing(false);
@@ -689,6 +692,8 @@ function Dashboard() {
 
     const panels = [
         ["overview", "Overview"],
+        ["appearance", "Appearance"],
+        ["welcome", "Welcome page"],
         ["candidates", "Candidates"],
         ["titles", "Election titles"],
         ["schedule", "Voting schedule"],
@@ -735,11 +740,18 @@ function Dashboard() {
                             <span className="election-status" data-open={Boolean(votingSchedule && !isVotingClosed)}>
                                 {votingSchedule ? (isVotingClosed ? "Voting closed" : "Voting open") : "Schedule unavailable"}
                             </span>
-                            <button type="button" className="secondary-button" onClick={refreshDashboard} disabled={isRefreshing}>
-                                {isRefreshing ? "Refreshing…" : "Refresh"}
-                            </button>
+                            {activePanel !== "appearance" && activePanel !== "welcome" && (
+                                <button type="button" className="secondary-button" onClick={refreshDashboard} disabled={isRefreshing}>
+                                    {isRefreshing ? "Refreshing…" : "Refresh"}
+                                </button>
+                            )}
                         </div>
                     </header>
+
+                    {activePanel === "appearance" && (
+                        <BallotAppearance status={<VotingStatus closed={isVotingClosed} countdown={timerCountdown} schedule={votingSchedule} />} />
+                    )}
+                    {activePanel === "welcome" && <WelcomeEditor />}
 
                     {activePanel === "overview" && <>
                     <div className="dashboard-overview-grid">
@@ -764,45 +776,28 @@ function Dashboard() {
                                 <h2>Votes by category</h2>
                                 <p>Every candidate, ranked by weighted score.</p>
                             </div>
-                            <span className="panel-count">Student {voteRatio.student}% · Teacher {voteRatio.teacher}%</span>
+                            {voteRatio && <span className="panel-count">Student {voteRatio.student}% · Teacher {voteRatio.teacher}%</span>}
                         </div>
-                        <CategoryVoteTables
+                        {weightError && <p role="alert">{weightError}</p>}
+                        {(voteRatio || !weightError) && <CategoryVoteTables
                             titles={titles}
                             rows={allTitleResultRows}
                             leaders={titleLeaderRows}
                             onPublish={publishResultLeader}
                             onRemove={removeResultLeader}
                             onAddTitle={() => { setActivePanel("titles"); setIsTitleDialogOpen(true); }}
-                            loading={loading}
-                        />
+                            loading={loading || !voteRatio}
+                        />}
                     </section>
                     </>}
 
-                {activePanel === "weights" && <div className="vote-split-editor">
-                <div className="split-editor-copy">
-
-                    <h2>Voting influence</h2>
-                    <p>Adjust how much student and teacher votes contribute to each title result.</p>
-                    {voteRatio.student === 50 && voteRatio.teacher === 50 && (
-                        <p className="tie-break-note"><i className="fa-solid fa-scale-balanced" aria-hidden="true" /> Equal scores favor the candidate with more teacher votes.</p>
+                    {activePanel === "weights" && (
+                        <>
+                            {weightError && <p className="dashboard-workspace-card" role="alert">{weightError}</p>}
+                            {voteRatio ? <VoteWeightEditor weights={voteRatio} onSaved={acceptVoteWeights} />
+                                : !weightError && <p className="dashboard-workspace-card" role="status">Loading vote weights…</p>}
+                        </>
                     )}
-                </div>
-                <div className="split-control">
-                    <label htmlFor="student-ratio">Student share</label>
-                    <div className="split-control-row">
-                        <input id="student-ratio" type="range" min="0" max="100" value={voteRatio.student} onChange={(event) => handleVoteRatioChange("student", event.target.value)} />
-                        <strong>{voteRatio.student}%</strong>
-                    </div>
-                </div>
-
-                <div className="split-control">
-                    <label htmlFor="teacher-ratio">Teacher share</label>
-                    <div className="split-control-row">
-                        <input id="teacher-ratio" type="range" min="0" max="100" value={voteRatio.teacher} onChange={(event) => handleVoteRatioChange("teacher", event.target.value)} />
-                        <strong>{voteRatio.teacher}%</strong>
-                    </div>
-                </div>
-            </div>}
 
             {activePanel === "schedule" && <div className="voting-schedule-panel">
                 <div className="voting-schedule-header">
@@ -823,6 +818,7 @@ function Dashboard() {
                     </div>
                 </div>
 
+                {scheduleError && <p role="status">Could not refresh the voting schedule.</p>}
                 <div className="voting-schedule-body">
                     <div className="voting-schedule-controls">
                         <div className="voting-schedule-input-group">
@@ -833,7 +829,8 @@ function Dashboard() {
                                 id="voting-deadline-picker"
                                 type="datetime-local"
                                 value={deadlineInput}
-                                onChange={(e) => setDeadlineInput(e.target.value)}
+                                disabled={isSavingSchedule}
+                                onChange={(e) => setDeadlineDraft(e.target.value)}
                                 className="voting-deadline-input"
                             />
                         </div>
@@ -893,7 +890,11 @@ function Dashboard() {
                 </div>
             </div>}
 
-            {activePanel === "teachers" && <TeacherAccess tokens={teacherTokenHistory} onTokensChange={updateTeacherTokens} />}
+            {activePanel === "teachers" && (
+                <Suspense fallback={<p className="empty-section" role="status">Loading teacher access…</p>}>
+                    <TeacherAccess tokens={teacherTokenHistory} onTokensChange={updateTeacherTokens} />
+                </Suspense>
+            )}
 
             {activePanel === "candidates" && <div className="dashboard-layout">
                 <div className="candidate-toolbar">

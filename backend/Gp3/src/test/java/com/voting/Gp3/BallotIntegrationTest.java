@@ -17,7 +17,9 @@ import org.springframework.mock.web.MockHttpSession;
 
 import com.voting.Gp3.controller.CandidateController;
 import com.voting.Gp3.controller.TitleController;
+import com.voting.Gp3.entity.CandidateImage;
 import com.voting.Gp3.entity.TeacherVoteToken;
+import com.voting.Gp3.repository.CandidateImageRepository;
 import com.voting.Gp3.repository.TitleRepository;
 import com.voting.Gp3.repository.VoterRepository;
 import com.voting.Gp3.service.ElectionSettingService;
@@ -40,6 +42,8 @@ class BallotIntegrationTest {
     private VoterRepository voterRepository;
     @Autowired
     private ElectionSettingService electionSettingService;
+    @Autowired
+    private CandidateImageRepository candidateImageRepository;
 
     @Test
     void listingCandidatesPreservesTitleAssignmentsAndCandidateNumbers() {
@@ -68,6 +72,44 @@ class BallotIntegrationTest {
             titleController.deleteTitle(findTitle(firstTitle).getId());
             titleController.deleteTitle(findTitle(secondTitle).getId());
         }
+    }
+
+    @Test
+    void listingCandidatesKeepsGalleriesGroupedAndInDisplayOrder() {
+        String title = uniqueTitleName();
+        Candidate first = createCandidate(2317, List.of(title));
+        Candidate second = createCandidate(2318, List.of(title));
+        Candidate third = createCandidate(2319, List.of(title));
+        try {
+            candidateImageRepository.saveAll(List.of(
+                    galleryPhoto(first, "first-last.jpg", 1),
+                    galleryPhoto(second, "second-only.jpg", 0),
+                    galleryPhoto(first, "first-start.jpg", 0),
+                    galleryPhoto(first, "first-next.jpg", 0)
+            ));
+            List<Candidate> listed = candidateController.getCandidates();
+            assertThat(listed).filteredOn(item -> item.getId().equals(first.getId())).singleElement()
+                    .satisfies(item -> assertThat(item.getGallery()).containsExactly("first-start.jpg", "first-next.jpg", "first-last.jpg"));
+            assertThat(listed).filteredOn(item -> item.getId().equals(second.getId())).singleElement()
+                    .satisfies(item -> assertThat(item.getGallery()).containsExactly("second-only.jpg"));
+            assertThat(listed).filteredOn(item -> item.getId().equals(third.getId())).singleElement()
+                    .satisfies(item -> assertThat(item.getGallery()).isEmpty());
+        } finally {
+            candidateImageRepository.deleteAll(candidateImageRepository.findAllByCandidateOrderByDisplayOrderAscIdAsc(first));
+            candidateImageRepository.deleteAll(candidateImageRepository.findAllByCandidateOrderByDisplayOrderAscIdAsc(second));
+            candidateController.deleteCandidate(first.getId());
+            candidateController.deleteCandidate(second.getId());
+            candidateController.deleteCandidate(third.getId());
+            titleController.deleteTitle(findTitle(title).getId());
+        }
+    }
+
+    private CandidateImage galleryPhoto(Candidate candidate, String imagePath, int order) {
+        CandidateImage photo = new CandidateImage();
+        photo.setCandidate(candidate);
+        photo.setImagePath(imagePath);
+        photo.setDisplayOrder(order);
+        return photo;
     }
 
     @Test
@@ -194,8 +236,12 @@ class BallotIntegrationTest {
         String first = uniqueTitleName();
         String second = uniqueTitleName();
         Candidate candidate = createCandidate(2312, List.of(first, second));
-        var publication = new TitleController.PublicationRequest(50, 50, candidate.getId());
+        var weights = electionSettingService.getVoteWeights();
+        var publication = new TitleController.PublicationRequest(weights.student(), weights.teacher(), candidate.getId());
         try (var executor = Executors.newFixedThreadPool(2)) {
+            int staleStudentWeight = (weights.student() + 1) % 101;
+            var stale = new TitleController.PublicationRequest(staleStudentWeight, 100 - staleStudentWeight, candidate.getId());
+            assertThat(titleController.publishWeightedLeader(first, stale).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
             var start = new CountDownLatch(1);
             var a = executor.submit(() -> {
                 start.await();
@@ -208,6 +254,10 @@ class BallotIntegrationTest {
             start.countDown();
             assertThat(List.of(a.get(15, TimeUnit.SECONDS), b.get(15, TimeUnit.SECONDS)))
                     .containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.BAD_REQUEST);
+            assertThat(titleController.getPublishedResults()).filteredOn(result ->
+                    first.equals(result.get("title")) || second.equals(result.get("title")))
+                    .singleElement().satisfies(result -> assertThat(result).containsEntry("studentWeight", weights.student())
+                            .containsEntry("teacherWeight", weights.teacher()));
         } finally {
             titleController.removePublishedLeader(first);
             titleController.removePublishedLeader(second);

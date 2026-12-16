@@ -32,7 +32,7 @@ npm run build
 node --test tests/*.test.js
 ```
 
-After a UI rebuild, check the affected route and a read-only API such as `/api/titles/voting-time`. For student sign-in, simulate Telegram delivery and verify the phone requirement, code popup, and returning-student state. Use temporary data for vote or token tests.
+After a UI rebuild, check the affected route and a read-only API such as `/api/titles/voting-time`. For student sign-in, simulate the Telegram connection and code delivery. Check the code popup and the returning student’s voted titles. Use temporary data for vote or token tests.
 
 Backend tests use MySQL, including the tests for concurrency and legacy schema upgrades. With Java 21 available, run `./mvnw -B test` from `backend/Gp3/` with `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` pointing to a disposable test database. For Docker-only setups, run from the root:
 

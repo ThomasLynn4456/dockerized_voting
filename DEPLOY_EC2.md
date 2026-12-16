@@ -55,7 +55,7 @@ For a real public voting site, put a TLS reverse proxy such as Caddy, Nginx, or 
 
 ## Request security
 
-Student sign-in uses a phone number and a Telegram OTP. Username and major are no longer accepted as student profile fields or returned by student session APIs. On startup, existing databases have the retired columns made nullable so phone-only registrations work; legacy values and voting history are preserved, and fresh databases omit these columns.
+Student sign-in uses a Telegram account and an OTP. On startup, the backend uses existing Telegram links to find legacy voters. When multiple rows share an account, their voted titles are combined under the oldest row. Legacy values and candidate tallies are retained. A historical voter with no saved Telegram link keeps their record and votes and cannot be matched to a Telegram account automatically.
 
 API writes require a session CSRF token, including login, OTP verification, teacher access, and voting. The bundled frontend obtains it automatically. Other clients must first GET `/api/auth/csrf`, retain its session cookie, and send the returned `token` in the returned `headerName` on POST, PUT, PATCH, and DELETE. Expired sessions return HTTP 403 with code `INVALID_CSRF_TOKEN`; obtain a fresh token before retrying. Authorization failures must not be retried automatically.
 
@@ -69,11 +69,13 @@ Default fixed-window limits apply independently:
 | OTP requests, per IP | 30/minute | `RATE_LIMIT_OTP_REQUEST_PER_MINUTE` |
 | OTP requests, per linked Telegram chat | 3/5 minutes | `RATE_LIMIT_OTP_CHAT_PER_5_MINUTES` |
 | OTP verification, per IP | 120/minute | `RATE_LIMIT_OTP_VERIFY_PER_MINUTE` |
-| OTP verification, per phone | 5/5 minutes | `RATE_LIMIT_OTP_PHONE_PER_5_MINUTES` |
+| OTP verification, per linked Telegram account | 5/5 minutes | `RATE_LIMIT_OTP_ACCOUNT_PER_5_MINUTES` |
 | Telegram link or launch, per IP | 20/minute | `RATE_LIMIT_TELEGRAM_LINK_PER_MINUTE` |
 | Teacher token verification, per IP | 20/minute | `RATE_LIMIT_TEACHER_VERIFY_PER_MINUTE` |
 
-Limits return HTTP 429, a JSON message, and a `Retry-After` header in seconds. Successful login or OTP verification resets that account's attempt counter. OTP resends also retain the one-minute phone cooldown. OTP delivery requires the Telegram chat linked to the current browser session; existing phone records cannot be rebound to a different chat through the public OTP endpoint. The Telegram link expires after five minutes; reconnect if it expires.
+Limits return HTTP 429, a JSON message, and a `Retry-After` header in seconds. Successful login or OTP verification resets that account's attempt counter. OTP resends have a one-minute cooldown per Telegram account. The browser must link Telegram to request a code and can use that code for five minutes from delivery. The former `RATE_LIMIT_OTP_PHONE_PER_5_MINUTES` setting remains a fallback for existing deployments.
+
+The backend allows five seconds to connect to Telegram and eight seconds to read its response. The sign-in page shows a retry message if the bot lookup times out.
 
 The admin login page displays the server's retry time as a countdown and disables submission until it expires. That countdown survives refreshes in the same browser tab. The server continues enforcing account and IP limits independently of browser storage or page controls.
 
@@ -81,4 +83,4 @@ Counters live in backend memory, reset when it restarts, and are not shared betw
 
 The backend ignores forwarded headers when run directly. Compose enables Tomcat's native trusted-proxy handling; Nginx overwrites client-supplied forwarding addresses with its peer address. Keep backend port 8080 private. If adding an outer proxy, configure a trusted proxy chain before relying on forwarded IPs; otherwise clients will share that proxy's IP quota.
 
-Never put live secrets in `.env.example` or commit `.env`. Revoke any bot token or password previously exposed in source or chat, even after removing it from files. Telegram OTP proves access to a linked Telegram account; the phone number is self-reported and is not independently verified by SMS.
+Never put live secrets in `.env.example` or commit `.env`. Revoke any bot token or password previously exposed in source or chat, even after removing it from files.

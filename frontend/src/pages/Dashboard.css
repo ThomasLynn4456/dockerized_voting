@@ -29,15 +29,14 @@
     color-scheme: light;
     color: var(--ink);
     background: var(--canvas);
-    font: 400 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
     text-align: left;
     font-variant-numeric: tabular-nums;
 
     & *, & *::before, & *::after { box-sizing: border-box; }
-    & :is(h1, h2, h3, p, label, input, button, textarea, select, table) { font-family: inherit; }
-    & :is(h1,h2,h3) { color: var(--ink); text-transform: none; text-shadow: none; margin: 0; line-height: 1.22; }
-    & h1 { font-size: clamp(29px, 3.5vw, 44px); letter-spacing: -.04em; }
-    & h2 { font-size: 22px; letter-spacing: -.03em; }
+    & :is(h3, p, label, input, button, textarea, select, table) { font-family: inherit; }
+    & :is(h1,h2,h3) { color: var(--ink); text-transform: none; text-shadow: none; margin: 0; line-height: var(--leading-heading); }
+    & h1 { font-size: var(--text-page-title); letter-spacing: var(--tracking-display); }
+    & h2 { font-size: var(--text-card-title); letter-spacing: var(--tracking-heading); }
     & h3 { font-size: 17px; letter-spacing: -.012em; }
     & p { color: var(--muted); }
     & a { color: var(--accent); }
@@ -143,7 +142,10 @@
     & .candidate-title-reminder span { display: block; margin: 6px 0; }
     & .split-control-row { display: flex; align-items: center; gap: 14px; }
     & .split-control-row input[type=range] { flex: 1; }
-    & .split-control-row input[type=number] { width: 80px; }
+    & .vote-split-editor { max-width: 680px; }
+    & .weight-confirmation { display: grid; gap: 8px; min-width: 0; }
+    & .weight-confirmation label:not(:first-of-type) { margin-top: 4px; }
+    & .vote-split-editor .dashboard-notice { box-shadow: none; }
     & .voting-status-badge.is-closed { color: var(--warning); background: var(--warning-soft); }
     & .dashboard-bottom-notifications { position: fixed; bottom: 18px; right: 18px; z-index: 1100; max-width: min(440px,90vw); display: grid; gap: 8px; }
     & .dashboard-notice { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid; border-radius: 8px; box-shadow: 0 4px 16px #00000035; }

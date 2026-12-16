@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 const CODE_LENGTH = 6;
 
-export default function StudentOtpDialog({ phoneNumber, onVerify, onDismiss }) {
+export default function StudentOtpDialog({ onVerify, onDismiss }) {
   const dialogRef = useRef(null);
   const inputs = useRef([]);
   const [digits, setDigits] = useState(() => Array(CODE_LENGTH).fill(""));
@@ -79,10 +79,10 @@ export default function StudentOtpDialog({ phoneNumber, onVerify, onDismiss }) {
 
   return (
     <dialog className="welcome-otp-dialog" ref={dialogRef} aria-labelledby="welcome-otp-title"
-      aria-describedby="welcome-otp-instructions" onCancel={event => { event.preventDefault(); dismiss(); }}>
+      aria-describedby="welcome-otp-summary" onCancel={event => { event.preventDefault(); dismiss(); }}>
       <h2 id="welcome-otp-title">Check Telegram</h2>
-      <p id="welcome-otp-instructions" className="welcome-instructions">
-        Enter the six-digit code from Telegram to sign in with <strong>{phoneNumber}</strong>.
+      <p id="welcome-otp-summary" className="welcome-otp-summary">
+        Enter the six-digit code from Telegram to sign in.
       </p>
       <form className="welcome-otp-form" onSubmit={submitCode} aria-busy={verifying}>
         <div className="welcome-field">
@@ -103,7 +103,6 @@ export default function StudentOtpDialog({ phoneNumber, onVerify, onDismiss }) {
               />
             ))}
           </div>
-          <p className="welcome-hint">The code expires after 5 minutes.</p>
         </div>
         {message && <p className="welcome-error" role="alert">{message}</p>}
         <button className="welcome-primary" type="submit" disabled={verifying}>

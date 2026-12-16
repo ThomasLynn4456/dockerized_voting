@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Isolation;
@@ -203,7 +204,7 @@ public class TitleController {
     private ResponseEntity<?> scheduleResponse(ElectionSetting setting) {
         Instant now = Instant.now();
         Instant deadline = setting.getVotingDeadline();
-        return ResponseEntity.ok(Map.of(
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of(
                 "deadline", deadline == null ? "" : deadline.toString(),
                 "isClosed", setting.isClosedAt(now),
                 "votingClosed", setting.isVotingClosed(),
@@ -211,7 +212,6 @@ public class TitleController {
     }
 
     @PutMapping("/voting-time")
-    @Transactional
     public ResponseEntity<?> updateVotingTime(@RequestBody Map<String, Object> payload) {
         Object deadlineValue = payload.get("deadline");
         Object closedValue = payload.get("closed");
@@ -222,7 +222,8 @@ public class TitleController {
         String value = (String) deadlineValue;
         try {
             Instant deadline = value == null || value.isBlank() ? null : Instant.parse(value);
-            return scheduleResponse(electionSettingService.updateSetting(deadline, (Boolean) closedValue));
+            return scheduleResponse(electionSettingService.updateSetting(deadline, (Boolean) closedValue,
+                    payload.containsKey("deadline")));
         } catch (java.time.format.DateTimeParseException ex) {
             return ResponseEntity.badRequest().body("Invalid ISO datetime format for deadline.");
         }
@@ -252,14 +253,19 @@ public class TitleController {
             return ResponseEntity.notFound().build();
         }
 
-        Integer studentWeightVal = payload == null ? null : payload.studentWeight();
-        int studentWeight = studentWeightVal != null ? studentWeightVal : -1;
-        Integer teacherWeightVal = payload == null ? null : payload.teacherWeight();
-        int teacherWeight = teacherWeightVal != null ? teacherWeightVal : -1;
-        Long requestedCandidateId = payload == null ? null : payload.candidateId();
-        if (studentWeight < 0 || teacherWeight < 0 || studentWeight + teacherWeight != 100) {
+        if (payload == null || payload.studentWeight() == null || payload.teacherWeight() == null
+                || payload.studentWeight() < 0 || payload.studentWeight() > 100
+                || payload.teacherWeight() != 100 - payload.studentWeight()) {
             return ResponseEntity.badRequest().body("Student and teacher weights must be non-negative and total 100.");
         }
+        var weights = electionSettingService.getVoteWeights();
+        int studentWeight = weights.student();
+        int teacherWeight = weights.teacher();
+        if (payload.studentWeight() != studentWeight) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body("Vote weights have changed. Refresh the dashboard and review the rankings before publishing.");
+        }
+        Long requestedCandidateId = payload.candidateId();
 
         Candidate leader = null;
         double highestScore = Double.NEGATIVE_INFINITY;

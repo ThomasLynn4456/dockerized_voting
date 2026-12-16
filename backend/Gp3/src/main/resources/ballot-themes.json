@@ -1,0 +1,222 @@
+{
+  "defaultThemeId": "sky-sunflower",
+  "navbarColors": [
+    { "id": "apricot", "name": "Apricot", "background": "#FFF6E9", "text": "#1C344F", "hover": "#FCE9D2", "pressed": "#F6D9B8" },
+    { "id": "sky-blue", "name": "Sky Blue", "background": "#EDF7FF", "text": "#142E46", "hover": "#E3F3FF", "pressed": "#CBE6FB" },
+    { "id": "mint", "name": "Mint", "background": "#F2FBF7", "text": "#133D34", "hover": "#E1F4EC", "pressed": "#CAE9DD" },
+    { "id": "warm-ivory", "name": "Warm Ivory", "background": "#FBF9F3", "text": "#25234B", "hover": "#F3EFE1", "pressed": "#EAE3CF" },
+    { "id": "cream", "name": "Cream", "background": "#FFF9F2", "text": "#471B29", "hover": "#FBF0E2", "pressed": "#F1E2CF" },
+    { "id": "peach", "name": "Peach", "background": "#FFF5EE", "text": "#48261D", "hover": "#FCE7DD", "pressed": "#F4D5C5" },
+    { "id": "sage", "name": "Sage", "background": "#F4F8EF", "text": "#233B27", "hover": "#E4F0DF", "pressed": "#D2E5CB" },
+    { "id": "pale-lavender", "name": "Pale Lavender", "background": "#F8F4FC", "text": "#392149", "hover": "#F1E8F7", "pressed": "#E5D4F0" },
+    { "id": "ice-blue", "name": "Ice Blue", "background": "#F2F7FF", "text": "#172F57", "hover": "#E5EEFF", "pressed": "#D0DEFB" },
+    { "id": "pale-lime", "name": "Pale Lime", "background": "#F8FAEE", "text": "#273112", "hover": "#EDF4CF", "pressed": "#E0EBB5" },
+    { "id": "deep-teal", "name": "Deep Teal", "background": "#087563", "text": "#FFFFFF", "hover": "#065E50", "pressed": "#064C41" },
+    { "id": "cobalt", "name": "Cobalt", "background": "#245BC4", "text": "#FFFFFF", "hover": "#1C49A3", "pressed": "#183D87" },
+    { "id": "burgundy", "name": "Burgundy", "background": "#800020", "text": "#FFFFFF", "hover": "#68001A", "pressed": "#500014" },
+    { "id": "terracotta", "name": "Terracotta", "background": "#A3442C", "text": "#FFFFFF", "hover": "#873622", "pressed": "#702D1D" },
+    { "id": "forest", "name": "Forest", "background": "#38623D", "text": "#FFFFFF", "hover": "#2D5031", "pressed": "#233F27" },
+    { "id": "plum", "name": "Plum", "background": "#78409B", "text": "#FFFFFF", "hover": "#633481", "pressed": "#502969" },
+    { "id": "midnight-navy", "name": "Midnight Navy", "background": "#213D60", "text": "#FFFFFF", "hover": "#192F4B", "pressed": "#13253B" },
+    { "id": "iris", "name": "Iris", "background": "#4848B8", "text": "#FFFFFF", "hover": "#38389C", "pressed": "#2C2C7E" },
+    { "id": "ocean", "name": "Ocean Blue", "background": "#17668E", "text": "#FFFFFF", "hover": "#135373", "pressed": "#10435E" },
+    { "id": "charcoal", "name": "Charcoal", "background": "#344054", "text": "#FFFFFF", "hover": "#293344", "pressed": "#1E2736" },
+    { "id": "sunflower", "name": "Sunflower", "background": "#FFD65A", "text": "#142E46", "hover": "#FFCA35", "pressed": "#F2B91F" },
+    { "id": "soft-lime", "name": "Soft Lime", "background": "#D5E878", "text": "#273112", "hover": "#C7DD5D", "pressed": "#B8CE4A" },
+    { "id": "coral", "name": "Coral", "background": "#F9A69B", "text": "#422319", "hover": "#F5988C", "pressed": "#E8877B" },
+    { "id": "lavender", "name": "Lavender", "background": "#DCCAF8", "text": "#35214D", "hover": "#D0B7F4", "pressed": "#C4A6EC" },
+    { "id": "ice-mint", "name": "Ice Mint", "background": "#B5E8D8", "text": "#103D34", "hover": "#A1DECC", "pressed": "#8DD3BE" }
+  ],
+  "themes": [
+    {
+      "id": "sky-sunflower",
+      "name": "Sky Blue + Sunflower",
+      "colors": {
+        "page": "#EDF7FF",
+        "action": "#FFD65A",
+        "action-text": "#142E46",
+        "hover": "#FFCA35",
+        "pressed": "#F2B91F",
+        "selection": "#17668E",
+        "selected-fill": "#E3F3FF",
+        "heading": "#142E46",
+        "body": "#2A455B",
+        "muted": "#496276",
+        "border": "#ABBFD0",
+        "surface": "#FFFFFF",
+        "focus": "#17668E"
+      }
+    },
+    {
+      "id": "mint-teal",
+      "name": "Mint + Deep Teal",
+      "colors": {
+        "page": "#F2FBF7",
+        "action": "#087563",
+        "action-text": "#FFFFFF",
+        "hover": "#065E50",
+        "pressed": "#064C41",
+        "selection": "#087563",
+        "selected-fill": "#E1F4EC",
+        "heading": "#133D34",
+        "body": "#27473F",
+        "muted": "#4A655D",
+        "border": "#A5C4B8",
+        "surface": "#FFFFFF",
+        "focus": "#087563"
+      }
+    },
+    {
+      "id": "ivory-iris",
+      "name": "Warm Ivory + Iris",
+      "colors": {
+        "page": "#FBF9F3",
+        "action": "#4848B8",
+        "action-text": "#FFFFFF",
+        "hover": "#38389C",
+        "pressed": "#2C2C7E",
+        "selection": "#4848B8",
+        "selected-fill": "#EFEEFF",
+        "heading": "#25234B",
+        "body": "#3B3A53",
+        "muted": "#5E5A70",
+        "border": "#C0BBD5",
+        "surface": "#FFFFFF",
+        "focus": "#4848B8"
+      }
+    },
+    {
+      "id": "cream-burgundy",
+      "name": "Cream + Burgundy",
+      "colors": {
+        "page": "#FFF9F2",
+        "action": "#800020",
+        "action-text": "#FFFFFF",
+        "hover": "#68001A",
+        "pressed": "#500014",
+        "selection": "#800020",
+        "selected-fill": "#FFF1F4",
+        "heading": "#471B29",
+        "body": "#4F3740",
+        "muted": "#6D505B",
+        "border": "#D0AFBA",
+        "surface": "#FFFFFF",
+        "focus": "#800020"
+      }
+    },
+    {
+      "id": "peach-terracotta",
+      "name": "Peach + Terracotta",
+      "colors": {
+        "page": "#FFF5EE",
+        "action": "#A3442C",
+        "action-text": "#FFFFFF",
+        "hover": "#873622",
+        "pressed": "#702D1D",
+        "selection": "#A3442C",
+        "selected-fill": "#FCE7DD",
+        "heading": "#48261D",
+        "body": "#53382F",
+        "muted": "#6A5147",
+        "border": "#D2B0A2",
+        "surface": "#FFFFFF",
+        "focus": "#A3442C"
+      }
+    },
+    {
+      "id": "sage-forest",
+      "name": "Sage + Forest",
+      "colors": {
+        "page": "#F4F8EF",
+        "action": "#38623D",
+        "action-text": "#FFFFFF",
+        "hover": "#2D5031",
+        "pressed": "#233F27",
+        "selection": "#38623D",
+        "selected-fill": "#E4F0DF",
+        "heading": "#233B27",
+        "body": "#344534",
+        "muted": "#51644E",
+        "border": "#A9BDA3",
+        "surface": "#FFFFFF",
+        "focus": "#38623D"
+      }
+    },
+    {
+      "id": "lavender-plum",
+      "name": "Lavender + Plum",
+      "colors": {
+        "page": "#F8F4FC",
+        "action": "#78409B",
+        "action-text": "#FFFFFF",
+        "hover": "#633481",
+        "pressed": "#502969",
+        "selection": "#78409B",
+        "selected-fill": "#F1E8F7",
+        "heading": "#392149",
+        "body": "#47384E",
+        "muted": "#665573",
+        "border": "#C5AECE",
+        "surface": "#FFFFFF",
+        "focus": "#78409B"
+      }
+    },
+    {
+      "id": "ice-cobalt",
+      "name": "Ice Blue + Cobalt",
+      "colors": {
+        "page": "#F2F7FF",
+        "action": "#245BC4",
+        "action-text": "#FFFFFF",
+        "hover": "#1C49A3",
+        "pressed": "#183D87",
+        "selection": "#245BC4",
+        "selected-fill": "#E5EEFF",
+        "heading": "#172F57",
+        "body": "#30465F",
+        "muted": "#4C6079",
+        "border": "#A9BDDB",
+        "surface": "#FFFFFF",
+        "focus": "#245BC4"
+      }
+    },
+    {
+      "id": "apricot-midnight",
+      "name": "Apricot + Midnight Navy",
+      "colors": {
+        "page": "#FFF6E9",
+        "action": "#213D60",
+        "action-text": "#FFFFFF",
+        "hover": "#192F4B",
+        "pressed": "#13253B",
+        "selection": "#213D60",
+        "selected-fill": "#FCE9D2",
+        "heading": "#1C344F",
+        "body": "#3F4753",
+        "muted": "#555F6B",
+        "border": "#C6B6A0",
+        "surface": "#FFFFFF",
+        "focus": "#213D60"
+      }
+    },
+    {
+      "id": "lime-olive",
+      "name": "Soft Lime + Olive",
+      "colors": {
+        "page": "#F8FAEE",
+        "action": "#D5E878",
+        "action-text": "#273112",
+        "hover": "#C7DD5D",
+        "pressed": "#B8CE4A",
+        "selection": "#526719",
+        "selected-fill": "#EDF4CF",
+        "heading": "#273112",
+        "body": "#3B472B",
+        "muted": "#546044",
+        "border": "#B9C59A",
+        "surface": "#FFFFFF",
+        "focus": "#526719"
+      }
+    }
+  ]
+}

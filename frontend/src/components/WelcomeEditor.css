@@ -1,0 +1,37 @@
+.welcome-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+}
+
+.welcome-editor-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  align-content: start;
+}
+.welcome-editor-fields > :is(label, input[type="file"]) { margin-top: 4px; }
+.welcome-editor-fields > label, .welcome-editor-preview figcaption { font-weight: 650; }
+.welcome-editor-fields textarea { width: 100%; resize: vertical; }
+.welcome-editor-fields input[type="file"] { width: 100%; min-width: 0; }
+.welcome-editor-fields p { color: var(--muted); font-size: var(--text-small); }
+.welcome-editor-fields button { justify-self: start; }
+
+.welcome-editor-preview { margin: 0; }
+.welcome-editor-preview figcaption { margin: 4px 0 8px; }
+.welcome-editor-preview img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.welcome-editor-actions { grid-column: 1 / -1; display: grid; gap: 12px; justify-items: start; }
+.welcome-editor-actions button { min-height: 48px; }
+.welcome-editor-actions [role] { padding: 8px 12px; border-radius: 8px; }
+
+@media (max-width: 680px) {
+  .welcome-editor { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+}

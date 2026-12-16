@@ -67,6 +67,11 @@ public class SecurityConfig {
             }))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                .requestMatchers(HttpMethod.PUT, "/api/titles/appearance", "/api/titles/appearance/navbar",
+                        "/api/titles/appearance/header",
+                        "/api/titles/vote-weights", "/api/titles/voting-time", "/api/titles/*/result-leader", "/api/welcome")
+                .hasRole("ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/welcome").permitAll()
                 .requestMatchers(
                     "/api/test",
                     "/api/auth/login",

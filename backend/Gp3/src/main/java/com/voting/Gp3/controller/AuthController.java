@@ -1,6 +1,7 @@
 package com.voting.Gp3.controller;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -10,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -78,8 +80,10 @@ public class AuthController {
 
         limiter.reset("login-account", accountKey);
         httpRequest.changeSessionId();
+        session.setMaxInactiveInterval(httpRequest.getServletContext().getSessionTimeout() * 60);
         UsernamePasswordAuthenticationToken authentication =
-                UsernamePasswordAuthenticationToken.authenticated(admin.getEmail(), null, java.util.List.of());
+                UsernamePasswordAuthenticationToken.authenticated(
+                        admin.getEmail(), null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN")));
         SecurityContext securityContext = SecurityContextHolder.createEmptyContext();
         securityContext.setAuthentication(authentication);
         SecurityContextHolder.setContext(securityContext);

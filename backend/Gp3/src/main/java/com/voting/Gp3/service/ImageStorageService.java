@@ -1,6 +1,9 @@
 package com.voting.Gp3.service;
 
+import java.io.BufferedInputStream;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -8,16 +11,23 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class ImageStorageService {
 
+    private static final Logger log = LoggerFactory.getLogger(ImageStorageService.class);
     private static final int IMAGE_HEADER_BYTES = 128;
+    private static final long MAX_WEB_IMAGE_BYTES = 1_000_000;
+    private static final Set<String> WEB_IMAGE_TYPES = Set.of("image/jpeg", "image/png", "image/webp", "image/avif");
     private static final String SUPPORTED_PHOTOS = "Use a JPEG, PNG, GIF, BMP, WebP, AVIF, HEIC, or HEIF photo.";
 
     private final Path imageStorageDirectory;
@@ -96,18 +106,57 @@ public class ImageStorageService {
         } catch (IllegalArgumentException e) {
             throw new InvalidImageException("The photo could not be read. " + SUPPORTED_PHOTOS);
         }
-        if (!format.matches(decodedBytes)) {
+        return storeImage(decodedBytes, format);
+    }
+
+    public String storeWebImage(MultipartFile file) throws IOException {
+        if (file.isEmpty() || file.getSize() > MAX_WEB_IMAGE_BYTES) {
+            throw new InvalidImageException("Choose a photo up to 1 MB.");
+        }
+        String mimeType = file.getContentType();
+        if (mimeType == null || !WEB_IMAGE_TYPES.contains(mimeType)) {
+            throw new InvalidImageException("Choose a JPEG, PNG, WebP, or AVIF photo.");
+        }
+        return storeImage(file.getBytes(), ImageFormat.fromMimeType(mimeType));
+    }
+
+    public String storeBallotLogo(MultipartFile file) throws IOException {
+        try (var input = new BufferedInputStream(file.getInputStream())) {
+            input.mark(IMAGE_HEADER_BYTES);
+            byte[] header = input.readNBytes(IMAGE_HEADER_BYTES);
+            ImageFormat format = ImageFormat.fromMimeType(file.getContentType());
+            if (format == null || !format.matches(header)) {
+                format = Arrays.stream(ImageFormat.values()).filter(type -> type.matches(header)).findFirst().orElse(null);
+            }
+            if (format == null) {
+                throw new InvalidImageException("Choose a supported raster logo. " + SUPPORTED_PHOTOS);
+            }
+            input.reset();
+            return storeImage(input, format);
+        }
+    }
+
+    private String storeImage(byte[] bytes, ImageFormat format) {
+        if (!format.matches(bytes)) {
             throw new InvalidImageException("The photo contents do not match its file type. " + SUPPORTED_PHOTOS);
         }
-        String uniqueFileName = UUID.randomUUID() + "." + format.extension;
-        Path targetPath = imageStorageDirectory.resolve(uniqueFileName);
-
         try {
-            Files.write(targetPath, decodedBytes);
-            return "candidates_images/" + uniqueFileName;
+            return storeImage(new ByteArrayInputStream(bytes), format);
         } catch (IOException e) {
             throw new IllegalStateException("Failed to save image file", e);
         }
+    }
+
+    private String storeImage(InputStream input, ImageFormat format) throws IOException {
+        String uniqueFileName = UUID.randomUUID() + "." + format.extension;
+        String relativePath = "candidates_images/" + uniqueFileName;
+        try {
+            Files.copy(input, imageStorageDirectory.resolve(uniqueFileName));
+        } catch (IOException ex) {
+            deleteUnusedImage(relativePath);
+            throw ex;
+        }
+        return relativePath;
     }
 
     private static void rejectSvgReference(String value) {
@@ -149,7 +198,7 @@ public class ImageStorageService {
         }
 
         private static ImageFormat fromMimeType(String mimeType) {
-            if (mimeType.equals("image/jpg")) return JPEG;
+            if ("image/jpg".equals(mimeType)) return JPEG;
             return Arrays.stream(values()).filter(format -> format.mimeType.equals(mimeType)).findFirst().orElse(null);
         }
 
@@ -188,6 +237,14 @@ public class ImageStorageService {
                 }
             }
             return false;
+        }
+    }
+
+    public void deleteUnusedImage(String path) {
+        try {
+            deleteImage(path);
+        } catch (IllegalStateException ex) {
+            log.warn("Could not remove an unused image.", ex);
         }
     }
 

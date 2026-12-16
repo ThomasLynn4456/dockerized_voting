@@ -22,14 +22,8 @@ public class Voter {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true)
-    private String phoneNumber;
-
-    @Column
-    private String telegramChatId;
-
-    @Column
-    private String telegramUsername;
+    @Column(unique = true)
+    private String telegramAccountId;
 
     @Column
     private String otpHash;
@@ -54,36 +48,20 @@ public class Voter {
     public Voter() {
     }
 
-    public Voter(String phoneNumber) {
-        this.phoneNumber = phoneNumber;
+    public Voter(String telegramAccountId) {
+        this.telegramAccountId = telegramAccountId;
     }
 
     public Long getId() {
         return id;
     }
 
-    public String getPhoneNumber() {
-        return phoneNumber;
+    public String getTelegramAccountId() {
+        return telegramAccountId;
     }
 
-    public void setPhoneNumber(String phoneNumber) {
-        this.phoneNumber = phoneNumber;
-    }
-
-    public String getTelegramChatId() {
-        return telegramChatId;
-    }
-
-    public void setTelegramChatId(String telegramChatId) {
-        this.telegramChatId = telegramChatId;
-    }
-
-    public String getTelegramUsername() {
-        return telegramUsername;
-    }
-
-    public void setTelegramUsername(String telegramUsername) {
-        this.telegramUsername = telegramUsername;
+    public void setTelegramAccountId(String telegramAccountId) {
+        this.telegramAccountId = telegramAccountId;
     }
 
     public String getOtpHash() {

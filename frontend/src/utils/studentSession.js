@@ -1,6 +1,7 @@
 import apiFetch from "../services/apiFetch";
 export async function fetchCurrentStudent() {
   try {
+    sessionStorage.removeItem("voting_welcome_draft");
     localStorage.removeItem("univote_logged_student");
   } catch {
     // The server session is available even when browser storage is disabled.
