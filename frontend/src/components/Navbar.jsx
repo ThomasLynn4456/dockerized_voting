@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ballotThemeStyle, navbarColorStyle } from "../utils/ballotAppearance";
+import { navbarColorStyle } from "../utils/ballotAppearance";
 import "./Navbar.css";
 
 const navigation = [
@@ -11,7 +11,7 @@ const navigation = [
   { path: "/about", aliases: [], icon: "ⓘ", label: "About" },
 ];
 
-export default function Navbar({ theme, color, preview = false }) {
+export default function Navbar({ color, preview = false }) {
   const { pathname } = useLocation();
   const [previewPath, setPreviewPath] = useState("/boy");
   const path = preview ? previewPath : pathname.toLowerCase().replace(/\/$/, "") || "/";
@@ -20,8 +20,7 @@ export default function Navbar({ theme, color, preview = false }) {
     <nav
       className={preview ? "navbar navbar-preview" : "navbar"}
       aria-label={preview ? "Student navigation preview" : "Student navigation"}
-      data-ballot-theme={theme?.id}
-      style={{ ...(theme && ballotThemeStyle(theme)), ...navbarColorStyle(color) }}
+      style={navbarColorStyle(color)}
     >
       {navigation.map((item) => {
         const isCurrent = item.path === path || item.aliases.includes(path);

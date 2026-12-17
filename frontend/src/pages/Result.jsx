@@ -1,10 +1,11 @@
 import apiFetch from "../services/apiFetch";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { fetchVoteWeights } from "../services/voteWeights";
 import { useSearchParams } from "react-router-dom";
-import { ballotThemeStyle } from "../utils/ballotAppearance";
-import useViewportReveal from "../utils/useViewportReveal";
+import useNearViewport from "../utils/useNearViewport";
 import CandidateGallery from "../components/CandidateGallery";
+import LineReveal from "../components/LineReveal";
+import ProgressiveCardGrid from "../components/ProgressiveCardGrid";
 import "./Result.css";
 
 import logo from "./img/logo1.png";
@@ -69,25 +70,18 @@ function buildResultRows(candidates, leaders, candidateId, title, currentWeights
   });
 }
 
-function WinnerCard({ candidate, category, percentage, votes, number, isCelebrating, resolveImageUrl }) {
-  const { ref, revealed, ready, reveal } = useViewportReveal({ preload: true });
+function WinnerCard({ candidate, category, percentage, votes, number, resolveImageUrl }) {
+  const nameId = useId();
+  const { ref, ready, load, entry } = useNearViewport({ preload: Boolean(candidate.photo || candidate.gallery?.length) });
 
   return (
-    <article className={`result-winner-card voter-reveal-card${isCelebrating ? " winner-revealed" : ""}`}
-      ref={ref} data-revealed={revealed} onFocusCapture={reveal}>
-      {isCelebrating && (
-        <div className="winner-cheer" aria-hidden="true">
-          <span>🎉</span><span>✨</span><span>🎊</span><span>⭐</span><span>✨</span>
-        </div>
-      )}
+    <article className="result-winner-card" ref={ref} onFocusCapture={load} data-card-entry={entry} tabIndex={-1} aria-labelledby={nameId}>
       <div className="result-card-heading">
         <span className="result-category">{category}</span>
-        <span className="result-winner-badge"><span aria-hidden="true">♛</span> Winner</span>
+        <span className="result-winner-badge">Winner</span>
       </div>
-      <div className="result-photo">
-        <CandidateGallery candidate={candidate} resolveImageUrl={resolveImageUrl} ready={ready} />
-      </div>
-      <h2>{candidate.name}</h2>
+      <LineReveal as="h2" id={nameId} direction="right">{candidate.name}</LineReveal>
+      <CandidateGallery candidate={candidate} resolveImageUrl={resolveImageUrl} className="result-photo" ready={ready} />
       <dl className="result-vote-stats">
         <div><dt>No.</dt><dd>{number}</dd></div>
         <div><dt>Student Votes</dt><dd>{votes.student}</dd></div>
@@ -105,7 +99,7 @@ function WinnerCard({ candidate, category, percentage, votes, number, isCelebrat
   );
 }
 
-export default function Result({ theme }) {
+export default function Result() {
   const [searchParams] = useSearchParams();
   const selectedCandidateId = searchParams.get("candidateId");
   const selectedTitle = searchParams.get("title");
@@ -116,10 +110,8 @@ export default function Result({ theme }) {
   const [voteWeights, setVoteWeights] = useState(null);
   const [pendingLeaders, setPendingLeaders] = useState([]);
   const [revealCountdown, setRevealCountdown] = useState(null);
-  const [celebratingTitles, setCelebratingTitles] = useState([]);
   const initializedResults = useRef(false);
   const knownResults = useRef(new Map());
-  const celebrationTimer = useRef(null);
 
   const resolveImageUrl = (photoValue) => {
     if (!photoValue) {
@@ -231,8 +223,6 @@ export default function Result({ theme }) {
     };
   }, [needsCandidateList]);
 
-  useEffect(() => () => window.clearTimeout(celebrationTimer.current), []);
-
   useEffect(() => {
     if (pendingLeaders.length === 0) return;
     let timer;
@@ -248,9 +238,6 @@ export default function Result({ theme }) {
           ...ready,
         ]);
         setPendingLeaders((current) => current.filter((leader) => !ready.includes(leader)));
-        setCelebratingTitles(revealedTitles);
-        window.clearTimeout(celebrationTimer.current);
-        celebrationTimer.current = window.setTimeout(() => setCelebratingTitles([]), 3500);
         return;
       }
 
@@ -269,29 +256,21 @@ export default function Result({ theme }) {
   );
 
   return (
-    <div className="result-page" data-ballot-theme={theme?.id} style={theme ? ballotThemeStyle(theme) : undefined}>
+    <div className="result-page">
       <main className="result-width result-content">
-        {celebratingTitles.length > 0 && (
-          <div className="winner-confetti-field" aria-hidden="true">
-            {Array.from({ length: 14 }, (_, index) => (
-              <span key={index} style={{ "--confetti-slot": index, "--confetti-step": index % 6 }} />
-            ))}
-          </div>
-        )}
-
-        <section className="result-hero voter-intro-text">
+        <section className="result-hero">
           <div className="result-live-status">
             <span className="result-live-dot" aria-hidden="true" />
             <span>Live results</span>
           </div>
-          <h1>Voting Results</h1>
-          <p>Published winners and vote breakdowns.</p>
+          <LineReveal as="h1">Voting Results</LineReveal>
+          <LineReveal as="p" delay={85} direction="right">Published winners and vote breakdowns.</LineReveal>
         </section>
 
         {revealCountdown !== null && pendingLeaders.length > 0 && (
           <section className="winner-countdown" role="timer" aria-live="polite">
             <span className="winner-countdown-kicker">Winner reveal</span>
-            <strong key={revealCountdown}>{revealCountdown}</strong>
+            <strong>{revealCountdown}</strong>
             <span>Revealing {pendingLeaders.map((leader) => leader.title).join(", ")} winner{pendingLeaders.length > 1 ? "s" : ""}</span>
           </section>
         )}
@@ -305,14 +284,12 @@ export default function Result({ theme }) {
             </p>
           )
         ) : (
-          <section className="result-winners" aria-label="Voting results">
-            {rows.map((row, index) => (
+          <ProgressiveCardGrid key={searchParams.toString()} className="result-winners" aria-label="Voting results"
+            items={rows} moreLabel="Show more results" renderCard={(row, index) => (
               <WinnerCard key={`${row.candidate.id || index}-${row.category}`} {...row}
                 number={row.candidate.no || row.candidate.number || index + 1}
-                isCelebrating={celebratingTitles.includes(row.category.toLowerCase())}
                 resolveImageUrl={resolveImageUrl} />
-            ))}
-          </section>
+            )} />
         )}
       </main>
     </div>

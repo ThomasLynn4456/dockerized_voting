@@ -1,19 +1,19 @@
 .dashboard-page {
-    --ink: #233b34;
-    --muted: #5b7068;
-    --canvas: #f2f6f3;
-    --paper: #ffffff;
-    --surface-raised: #f6f9f7;
-    --surface-hover: #eaf3ed;
-    --sidebar: #fbfdfb;
-    --line: #dce6df;
-    --input-line: #a4b9ad;
-    --accent: #11715f;
-    --accent-hover: #0a594a;
-    --accent-pressed: #084c40;
-    --accent-ink: #ffffff;
-    --accent-soft: #dcefe5;
-    --nav-hover: #cce6d8;
+    --ink: var(--ballot-heading);
+    --muted: var(--ballot-muted);
+    --canvas: var(--ballot-page);
+    --paper: var(--ballot-surface);
+    --surface-raised: color-mix(in srgb, var(--paper), var(--canvas) 50%);
+    --surface-hover: var(--ballot-selected-fill);
+    --sidebar: var(--paper);
+    --line: color-mix(in srgb, var(--ballot-border), var(--paper) 34%);
+    --input-line: var(--ballot-border);
+    --accent: var(--ballot-selection);
+    --accent-hover: color-mix(in srgb, var(--accent), black 13%);
+    --accent-pressed: color-mix(in srgb, var(--accent), black 23%);
+    --accent-ink: var(--paper);
+    --accent-soft: var(--ballot-selected-fill);
+    --nav-hover: color-mix(in srgb, var(--accent-soft), var(--accent) 9%);
     --success: #286344;
     --success-soft: #e4f2e8;
     --warning: #80531d;
@@ -22,7 +22,7 @@
     --danger-hover: #982d35;
     --danger-line: #ddb5bb;
     --danger-soft: #fff0f1;
-    --focus: #237e65;
+    --focus: var(--ballot-focus);
     height: 100dvh;
     width: 100%;
     overflow: auto;
@@ -54,12 +54,12 @@
     & label, & legend { font-size: 14px; font-weight: 620; }
     & label > :is(input:not([type=radio]),select,textarea) { margin-top: 5px; }
     & .primary-button, & .add-title-button, & .secondary-button, & .edit-button, & .delete-button,
-    & .preset-btn, & .candidate-title-reminder button, & .photo-cancel-button {
+    & .preset-btn, & .candidate-title-reminder button {
         padding: 9px 15px; min-height: 40px; border-radius: 7px; background: var(--paper);
         border: 1px solid var(--input-line); color: var(--ink);
     }
     & :is(.primary-button,.add-title-button,.candidate-title-reminder button) { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
-    & :is(.delete-button,.photo-cancel-button) { color: var(--danger); border-color: var(--danger-line); }
+    & :is(.delete-button) { color: var(--danger); border-color: var(--danger-line); }
     & :is(.secondary-button,.edit-button,.preset-btn):hover:enabled { background: var(--surface-hover); }
     & :is(.primary-button,.add-title-button):hover:enabled { background: var(--accent-hover); border-color: var(--accent-hover); }
 
@@ -78,7 +78,7 @@
     & .public-results-link { margin-top: auto; padding: 14px 10px 0; border-top: 1px solid var(--line); color: var(--muted); text-decoration: none; font-size: 14px; display: flex; justify-content: space-between; }
 
     & .dashboard-content { min-width: 0; width: 100%; max-width: 1560px; margin-inline: auto; padding: clamp(24px, 3.4vw, 58px); }
-    & .dashboard-header, & .panel-heading-row, & .teacher-token-header, & .title-category-header, & .section-header, & .voting-schedule-header, & .candidate-modal-header, & .teacher-token-history-header {
+    & .dashboard-header, & .panel-heading-row, & .teacher-token-header, & .title-category-header, & .section-header, & .voting-schedule-header, & .teacher-token-history-header {
         display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
     }
     & .dashboard-header { padding-bottom: 24px; margin-bottom: 24px; border-bottom: 1px solid var(--line); }
@@ -94,25 +94,25 @@
     & .election-status[data-open=true] { color: var(--success); background: var(--success-soft); }
     & .election-status[data-open=true]::before { background: var(--success); }
     & .dashboard-overview-grid { display: grid; grid-template-columns: 1.24fr repeat(3,minmax(0,1fr)); gap: 14px; margin-bottom: 24px; }
-    & .overview-card { box-shadow: 0 3px 10px #233b3405; min-width: 0; display: grid; align-content: start; gap: 4px; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+    & .overview-card { box-shadow: 0 3px 10px color-mix(in srgb, var(--ink), transparent 94%); min-width: 0; display: grid; align-content: start; gap: 4px; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
     & .overview-card > span { color: var(--muted); font-size: 14px; font-weight: 650; }
     & .overview-card > strong { font-size: clamp(32px,3.2vw,48px); letter-spacing: -.065em; line-height: 1.18; }
     & .overview-card :is(a,button), & .text-action { justify-self: start; border: 0; background: transparent; color: var(--accent); text-decoration: none; font-size: 13px; font-weight: 650; margin-top: 10px; padding: 0; }
     & .overview-card :is(a,button):hover, & .text-action:hover { text-decoration: underline; }
-    & .vote-total { background: #174f41; color: #f0faf4; border-color: #174f41; }
-    & .vote-total > span, & .vote-total small { color: #d2e8da; }
-    & .vote-meter { width: 100%; background: #4c7a68; height: 5px; border-radius: 3px; overflow: hidden; margin: 4px 0; }
-    & .vote-meter i { display: block; height: 100%; background: #a6e2bd; }
-    & :is(.leaderboard-panel,.teacher-token-panel,.voting-schedule-panel,.vote-split-editor,.dashboard-workspace-card,.section-card) { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: clamp(16px,2.1vw,30px); min-width: 0; margin-bottom: 20px; box-shadow: 0 3px 12px #233b3403; }
+    & .vote-total { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    & .vote-total > span, & .vote-total small { color: var(--accent-ink); }
+    & .vote-meter { width: 100%; background: color-mix(in srgb, var(--accent-ink) 32%, transparent); height: 5px; border-radius: 3px; overflow: hidden; margin: 4px 0; }
+    & .vote-meter i { display: block; height: 100%; background: var(--accent-ink); }
+    & :is(.leaderboard-panel,.teacher-token-panel,.voting-schedule-panel,.vote-split-editor,.dashboard-workspace-card,.section-card) { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: clamp(16px,2.1vw,30px); min-width: 0; margin-bottom: 20px; box-shadow: 0 3px 12px color-mix(in srgb, var(--ink), transparent 94%); }
     & .panel-heading-row p { margin-top: 5px; font-size: 14px; }
     & .candidate-toolbar { display: flex; justify-content: flex-end; margin-bottom: 14px; }
     & .section-header { margin-bottom: 15px; }
     & .section-header > span, & .empty-section, & .empty-title-message { color: var(--muted); font-size: 14px; }
     & .section-list { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(225px,100%),1fr)); gap: 16px; }
-    & .dashboard-candidate-card { background: var(--surface-raised); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 14px; text-align: left; box-shadow: none; transform: none; }
-    & .candidate-image-box { position: relative; width: 100%; height: 200px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface-raised); overflow: hidden; box-shadow: none; }
-    & .candidate-number-badge { position: absolute; top: 8px; left: 8px; right: auto; bottom: auto; color: #ffffff; background: #174f41; padding: 2px 8px; border: 1px solid #174f41; border-radius: 4px; font-size: 13px; box-shadow: none; }
-    & .candidate-name { font-size: 21px; margin: 13px 0; }
+    & .dashboard-candidate-card { background: var(--surface-raised); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding-block: 14px; text-align: left; box-shadow: none; transform: none; }
+    & .dashboard-candidate-card > :not(.candidate-gallery) { margin-inline: 5%; }
+    & .candidate-image-box { --gallery-max-height: 200px; --gallery-radius: 8px; }
+    & .candidate-name { font-size: 21px; margin-block: 13px; }
     & .candidate-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     & .candidate-info-box { background: var(--paper); border: 1px solid var(--line); border-radius: 5px; padding: 8px; min-height: 0; }
     & .candidate-info-box :is(span,strong) { display: block; font: inherit; color: var(--ink); text-transform: none; }
@@ -122,24 +122,14 @@
     & .title-option { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
     & .title-option-text, & .title-category-header > div { display: grid; }
     & .title-option-text small, & .title-category-header small { color: var(--muted); }
-    & :is(.remove-title-button,.candidate-modal-close,.gallery-staging-remove,.dashboard-notice button) { border: 0; background: transparent; color: inherit; font-size: 22px; min-width: 34px; }
-    & .add-title-form, & .candidate-form-modal, & .vote-split-editor, & .voting-schedule-body, & .voting-schedule-controls { display: grid; gap: 16px; }
+    & :is(.remove-title-button,.dashboard-notice button) { border: 0; background: transparent; color: inherit; font-size: 22px; min-width: 34px; }
+    & .add-title-form, & .vote-split-editor, & .voting-schedule-body, & .voting-schedule-controls { display: grid; gap: 16px; }
     & .add-title-form, & .voting-schedule-body { margin-top: 20px; }
     & .gender-choice { margin-right: 18px; }
     & .gender-choice input { margin-right: 5px; }
-    & .candidate-modal-dialog::backdrop { background: #18352c99; }
-    & .candidate-modal-dialog { margin: auto; border: 0; color: var(--ink); background: var(--paper); border-radius: 14px; padding: 24px; width: min(620px,calc(100% - 28px)); max-height: 90dvh; overflow-y: auto; }
-    & .candidate-modal-header, & .split-editor-copy h2 { margin-bottom: 14px; }
-    & .form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
-    & .photo-upload { position: relative; display: grid; gap: 5px; }
-    & .photo-upload-box { display: flex; gap: 8px; padding: 12px; border: 1px dashed var(--input-line); border-radius: 7px; }
-    & .photo-input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
-    & .photo-upload:focus-within { outline: 2px solid var(--focus); }
-    & .preview-photo { max-width: 100%; max-height: 180px; object-fit: contain; }
-    & .gallery-staging-grid, & .photo-preview-header { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    & .gallery-staging-thumb { width: 70px; height: 70px; object-fit: cover; }
+    & .split-editor-copy h2 { margin-bottom: 14px; }
     & .candidate-title-reminder { padding: 12px; background: var(--warning-soft); border-radius: 8px; }
-    & .candidate-title-reminder span { display: block; margin: 6px 0; }
+    & .candidate-title-reminder p { margin-bottom: 6px; }
     & .split-control-row { display: flex; align-items: center; gap: 14px; }
     & .split-control-row input[type=range] { flex: 1; }
     & .vote-split-editor { max-width: 680px; }
@@ -149,8 +139,8 @@
     & .voting-status-badge.is-closed { color: var(--warning); background: var(--warning-soft); }
     & .dashboard-bottom-notifications { position: fixed; bottom: 18px; right: 18px; z-index: 1100; max-width: min(440px,90vw); display: grid; gap: 8px; }
     & .dashboard-notice { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid; border-radius: 8px; box-shadow: 0 4px 16px #00000035; }
-    & .dashboard-notice.error, & .candidate-form-error { color: var(--danger); background: var(--danger-soft); }
-    & .dashboard-notice.success, & .candidate-form-success { color: var(--success); background: var(--success-soft); }
+    & .dashboard-notice.error { color: var(--danger); background: var(--danger-soft); }
+    & .dashboard-notice.success { color: var(--success); background: var(--success-soft); }
     & .dashboard-notice button { margin-left: auto; }
 }
 
@@ -171,7 +161,6 @@
 }
 @media (max-width: 620px) {
     .dashboard-page .dashboard-overview-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
-    .dashboard-page .form-grid { grid-template-columns: 1fr; }
     .dashboard-page .dashboard-header-tools { width: 100%; justify-content: space-between; }
 }
 
@@ -212,9 +201,9 @@
     }
 
     & .category-vote-card {
-        --category-accent: #28684e;
-        --category-wash: #edf5ee;
-        --category-hover: #f0f7f2;
+        --category-accent: var(--accent);
+        --category-wash: var(--accent-soft);
+        --category-hover: var(--surface-raised);
         min-width: 0;
         overflow: hidden;
         border: 1px solid var(--line);
@@ -223,15 +212,13 @@
     }
 
     & .category-vote-card[data-tone="1"] {
-        --category-accent: #3c6287;
-        --category-wash: #edf3f9;
-        --category-hover: #f1f6fb;
+        --category-accent: var(--ink);
+        --category-wash: var(--canvas);
     }
 
     & .category-vote-card[data-tone="2"] {
-        --category-accent: #965538;
-        --category-wash: #fbf1eb;
-        --category-hover: #fcf5f0;
+        --category-accent: var(--accent-hover);
+        --category-wash: color-mix(in srgb, var(--accent-soft), var(--paper) 35%);
     }
 
     & .category-vote-heading {
@@ -428,14 +415,14 @@
     }
 
     & ::placeholder {
-        color: #647d70;
+        color: var(--muted);
         opacity: 1;
     }
 }
 
 .dashboard-page {
-    & :is(button, a, input, select, textarea, .photo-upload-box) {
-        transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+    & :is(button, a, input, select, textarea) {
+        transition: background-color var(--ui-transition), color var(--ui-transition), border-color var(--ui-transition);
     }
 
     & .category-table-scroll:focus-visible {
@@ -446,14 +433,14 @@
     & :is(.secondary-button, .edit-button, .preset-btn):is(:hover, :focus-visible):enabled {
         background: var(--surface-hover);
         color: var(--accent);
-        border-color: #7ea991;
+        border-color: var(--accent);
     }
 
     & :is(.primary-button, .add-title-button, .candidate-title-reminder button):is(:hover, :focus-visible):enabled {
         background: var(--accent-hover);
         color: var(--accent-ink);
         border-color: var(--accent-hover);
-        box-shadow: 0 2px 7px #174f4118;
+        box-shadow: 0 2px 7px color-mix(in srgb, var(--ink), transparent 94%);
     }
 
     & :is(.primary-button, .add-title-button, .candidate-title-reminder button):active:enabled {
@@ -462,17 +449,17 @@
         box-shadow: none;
     }
 
-    & :is(.delete-button, .photo-cancel-button, .remove-title-button, .gallery-staging-remove):is(:hover, :focus-visible):enabled {
+    & :is(.delete-button, .remove-title-button):is(:hover, :focus-visible):enabled {
         color: var(--danger-hover);
         background: var(--danger-soft);
         border-color: #cf8f97;
     }
 
-    & :is(.delete-button, .photo-cancel-button, .remove-title-button, .gallery-staging-remove):active:enabled {
+    & :is(.delete-button, .remove-title-button):active:enabled {
         background: #f9e0e3;
     }
 
-    & :is(.candidate-modal-close, .dashboard-notice button):is(:hover, :focus-visible):enabled {
+    & :is(.dashboard-notice button):is(:hover, :focus-visible):enabled {
         background: var(--surface-hover);
         color: var(--ink);
         border-radius: 6px;
@@ -489,25 +476,18 @@
     }
 
     & .overview-card:not(.vote-total):is(:hover, :focus-within) {
-        border-color: #a9c9b6;
+        border-color: var(--input-line);
     }
 
     & :is(input, select, textarea):not([type="radio"], [type="range"], [type="file"]):hover:enabled {
-        border-color: #78a895;
+        border-color: var(--accent);
     }
 
     & :is(input, select, textarea):not([type="radio"], [type="range"], [type="file"]):focus:enabled {
         border-color: var(--focus);
-        box-shadow: 0 0 0 3px #237e6512;
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus), transparent 89%);
     }
 
-    & .photo-upload:is(:hover, :focus-within) .photo-upload-box {
-        border-color: var(--accent);
-        background: var(--surface-hover);
-        color: var(--accent);
-    }
-
-    /* Keep the student ballot's gold hover styles out of the admin editor. */
     & .dashboard-candidate-card::before {
         display: none;
     }
@@ -515,8 +495,8 @@
     & .dashboard-candidate-card:is(:hover, :focus-within) {
         transform: none;
         background: var(--surface-raised);
-        border-color: #94baa5;
-        box-shadow: 0 4px 14px #174f410a;
+        border-color: var(--accent);
+        box-shadow: 0 4px 14px color-mix(in srgb, var(--ink), transparent 94%);
     }
 
     & .dashboard-candidate-card:is(:hover, :focus-within) .candidate-info-box {
@@ -526,52 +506,10 @@
         box-shadow: none;
     }
 
-    & .candidate-gallery {
-        background: var(--surface-raised);
-    }
-
-    & .gallery-count-badge {
-        color: var(--ink);
-        background: var(--paper);
-        border-color: var(--line);
-        box-shadow: 0 2px 8px #233b341a;
-    }
-
-    & .gallery-arrow {
-        color: var(--ink);
-        background: var(--paper);
-        border-color: var(--input-line);
-        box-shadow: 0 2px 8px #233b3426;
-    }
-
-    & .gallery-arrow:is(:hover, :focus-visible):enabled {
-        opacity: 1;
-        color: var(--accent-ink);
-        background: var(--accent);
-        border-color: var(--accent);
-        box-shadow: 0 3px 10px #174f4126;
-    }
-
-    & .gallery-dot-btn {
-        background: #ffffff;
-        border: 1px solid #526e60;
-    }
-
-    & .gallery-dot-btn:is(:hover, :focus-visible):enabled {
-        background: var(--accent-hover);
-        border-color: var(--accent-hover);
-        box-shadow: 0 0 0 2px #ffffff;
-    }
-
-    & .gallery-dot-btn.active {
-        background: var(--accent);
-        border-color: var(--accent);
-        box-shadow: 0 0 0 2px #ffffff;
-    }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .dashboard-page :is(button, a, input, select, textarea, .photo-upload-box, .gallery-image-main) {
+    .dashboard-page :is(button, a, input, select, textarea, .gallery-image-main) {
         transition: none;
         animation: none;
     }

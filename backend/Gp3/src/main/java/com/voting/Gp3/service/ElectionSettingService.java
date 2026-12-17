@@ -49,6 +49,11 @@ public class ElectionSettingService {
         getSetting().setNavbarColorId(colorId);
     }
 
+    @Transactional
+    public void updateHomeDecoration(String decorationId) {
+        getSetting().setHomeDecorationId(decorationId);
+    }
+
     public VoteWeights getVoteWeights() {
         Integer saved = getSetting().getStudentVoteWeight();
         int student = saved == null ? 60 : saved;

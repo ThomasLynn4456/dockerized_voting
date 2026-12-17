@@ -1,29 +1,26 @@
 import { useState } from "react";
-import { APPEARANCE_CHANNEL, DEFAULT_BALLOT_HEADER, fetchBallotAppearance } from "./ballotAppearance";
+import { APPEARANCE_CHANNEL, DEFAULT_BALLOT_HEADER, DEFAULT_BALLOT_THEME, fetchBallotAppearance, getHomeDecoration } from "./ballotAppearance";
 import { useLiveRefresh } from "./liveRefresh";
 
-export default function usePublishedBallotTheme(path) {
+export default function usePublishedBallotTheme() {
   const [published, setPublished] = useState(null);
-  const [themeError, setThemeError] = useState(false);
-  const retryTheme = useLiveRefresh(async (signal) => {
+  useLiveRefresh(async (signal) => {
     try {
       const appearance = await fetchBallotAppearance(signal);
       const theme = appearance.themes.find((item) => item.id === appearance.activeThemeId);
       const navbarColor = appearance.navbarColors?.find((item) => item.id === appearance.activeNavbarColorId);
-      if (!signal.aborted) {
-        if (theme) setPublished({ theme, navbarColor, ballotHeader: appearance.ballotHeader });
-        setThemeError(!theme);
+      if (!signal.aborted && theme) {
+        setPublished({ theme, navbarColor, ballotHeader: appearance.ballotHeader, homeDecorationId: appearance.homeDecorationId });
       }
     } catch {
-      if (!signal.aborted || signal.reason?.name === "TimeoutError") setThemeError(true);
+      // Keep the current palette through a temporary settings failure.
     }
-  }, { enabled: Boolean(path), interval: 30_000, channelName: APPEARANCE_CHANNEL, refreshKey: path });
+  }, { interval: 30_000, channelName: APPEARANCE_CHANNEL });
 
   return {
-    theme: published?.theme ?? null,
+    theme: published?.theme ?? DEFAULT_BALLOT_THEME,
     navbarColor: published?.navbarColor,
     ballotHeader: published?.ballotHeader ?? DEFAULT_BALLOT_HEADER,
-    themeError,
-    retryTheme,
+    homeDecorationId: getHomeDecoration(published?.homeDecorationId).id,
   };
 }

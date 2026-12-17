@@ -68,10 +68,10 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers(HttpMethod.PUT, "/api/titles/appearance", "/api/titles/appearance/navbar",
-                        "/api/titles/appearance/header",
-                        "/api/titles/vote-weights", "/api/titles/voting-time", "/api/titles/*/result-leader", "/api/welcome")
+                        "/api/titles/appearance/header", "/api/titles/appearance/home-decoration",
+                        "/api/titles/vote-weights", "/api/titles/voting-time", "/api/titles/*/result-leader", "/api/welcome", "/api/home/gallery")
                 .hasRole("ADMIN")
-                .requestMatchers(HttpMethod.GET, "/api/welcome").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/welcome", "/api/home/gallery", "/api/home/gallery/image/*").permitAll()
                 .requestMatchers(
                     "/api/test",
                     "/api/auth/login",

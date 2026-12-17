@@ -16,11 +16,13 @@
     "@fontsource-variable/playfair-display": "^5.3.1",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@fontsource-variable/space-grotesk": "^5.3.1",
+    "heic-to": "1.6.7",
     "jszip": "^3.10.2",
     "qrcode": "^1.5.4",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "react-router-dom": "^7.18.7"
+    "react-router-dom": "^7.18.7",
+    "three": "0.187.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

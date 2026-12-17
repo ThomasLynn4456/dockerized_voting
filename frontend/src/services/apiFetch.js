@@ -1,4 +1,17 @@
 let csrfPromise;
+const accessDeniedListeners = new Set();
+
+export function listenForAccessDenied(listener) {
+    accessDeniedListeners.add(listener);
+    return () => accessDeniedListeners.delete(listener);
+}
+
+function reportAccessDenied(url, response) {
+    if (url !== "/api/auth/session" && (response.status === 401 || response.status === 403)) {
+        for (const listener of accessDeniedListeners) listener();
+    }
+    return response;
+}
 
 function csrfToken() {
     if (!csrfPromise) {
@@ -25,7 +38,7 @@ function csrfToken() {
 export default async function apiFetch(url, options = {}) {
     const method = (options.method || "GET").toUpperCase();
     const settings = { credentials: "include", ...options };
-    if (["GET", "HEAD", "OPTIONS"].includes(method)) return fetch(url, settings);
+    if (["GET", "HEAD", "OPTIONS"].includes(method)) return reportAccessDenied(url, await fetch(url, settings));
 
     const send = async () => {
         const csrf = await csrfToken();
@@ -43,5 +56,5 @@ export default async function apiFetch(url, options = {}) {
             response = await send();
         }
     }
-    return response;
+    return reportAccessDenied(url, response);
 }

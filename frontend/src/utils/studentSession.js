@@ -6,7 +6,7 @@ export async function fetchCurrentStudent() {
   } catch {
     // The server session is available even when browser storage is disabled.
   }
-  const response = await apiFetch("/api/voters/me", { credentials: "include" });
+  const response = await apiFetch("/api/voters/me", { cache: "no-store" });
   if (!response.ok) {
     throw new Error("Could not check the student session. Please try again.");
   }

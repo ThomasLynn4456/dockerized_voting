@@ -1,0 +1,76 @@
+.exhibition-room {
+  --room-ink: color-mix(in srgb, var(--ballot-heading) 78%, var(--ballot-page));
+  --room-metal: color-mix(in srgb, var(--ballot-selection) 22%, var(--ballot-page));
+  --room-wood: color-mix(in srgb, var(--ballot-action) 34%, var(--ballot-page));
+  position: absolute; inset: 0; overflow: hidden; pointer-events: none;
+  color: var(--room-ink); background: var(--ballot-page);
+}
+.room-wall { position:absolute; inset:0; background:color-mix(in srgb,var(--ballot-selection) 10%,var(--ballot-page)); }
+.room-wall-left { clip-path:polygon(0 0,12% 11%,12% 72%,0 88%); background:linear-gradient(90deg,color-mix(in srgb,var(--ballot-selection) 17%,var(--ballot-page)),var(--ballot-page)); }
+.room-wall-right { clip-path:polygon(100% 0,88% 11%,88% 72%,100% 88%); }
+.room-floor { position:absolute; inset:72% 0 0; background:linear-gradient(color-mix(in srgb,var(--ballot-selection) 15%,var(--ballot-page)),var(--ballot-page) 80%); clip-path:polygon(12% 0,88% 0,100% 57%,100% 100%,0 100%,0 57%); box-shadow:inset 0 12px 22px #142e4612; }
+.room-track { position:absolute; top:24px; left:14%; width:46%; height:4px; background:var(--room-ink); border-radius:2px; opacity:.65; }
+.room-track i { position:absolute; top:0; width:15px; height:20px; border-radius:2px 2px 5px 5px; background:var(--room-ink); transform:rotate(-22deg); box-shadow:0 3px 1px var(--ballot-surface); }
+.room-track i:first-child { left:12%; } .room-track i:last-child { right:10%; transform:rotate(22deg); }
+.room-light { position:absolute; top:38px; width:60%; height:72%; background:radial-gradient(ellipse at top,color-mix(in srgb,var(--ballot-surface) 82%,transparent),transparent 68%); clip-path:polygon(48% 0,53% 0,100% 100%,0 100%); opacity:.8; }
+.room-light-left { left:-6%; transform:rotate(-12deg); } .room-light-right { right:-2%; transform:rotate(12deg); }
+.room-prop { position:absolute; top:clamp(62px,9vh,90px); width:34%; height:clamp(122px,23vh,185px); filter:drop-shadow(0 4px 3px #142e4614); }
+.room-prop-left { left:1%; } .room-prop-right { right:1%; }
+.room-blueprint { position:absolute; top:69px; left:37%; width:26%; max-height:110px; filter:drop-shadow(2px 4px 2px #142e4620); }
+.room-plaque { position:absolute; top:174px; left:36%; width:28%; text-align:center; font:500 7px/1.5 var(--font-ui); letter-spacing:.12em; color:var(--room-ink); }
+.room-dark { fill:var(--room-ink); } .room-metal { fill:var(--room-metal); } .room-edge { fill:color-mix(in srgb,var(--ballot-selection) 40%,var(--ballot-page)); }
+.room-paper { fill:var(--ballot-surface); } .room-paper-line { stroke:var(--ballot-surface); }
+.room-accent { fill:color-mix(in srgb,var(--ballot-action) 72%,var(--ballot-page)); }
+.room-wood { fill:var(--room-wood); }
+.room-stone { fill:color-mix(in srgb,var(--ballot-muted) 28%,var(--ballot-page)); }
+.room-screen { fill:var(--ballot-heading); } .room-glass { fill:color-mix(in srgb,var(--ballot-selection) 9%,var(--ballot-surface)); }
+.room-board { fill:color-mix(in srgb,#398578 65%,var(--ballot-selection)); }
+.room-liquid { fill:color-mix(in srgb,var(--ballot-selection) 43%,var(--ballot-surface)); stroke:none; }
+.room-led { fill:#78d4ac; stroke:var(--room-ink); }
+.room-contact { fill:var(--ballot-heading); opacity:.12; stroke:none; }
+.room-truss-shadow { fill:none; stroke:var(--ballot-heading); stroke-width:5; opacity:.16; }
+.room-bridge { stroke:var(--ballot-selection); stroke-width:3; }
+.room-tripod { stroke:var(--room-wood); stroke-width:5; }
+.room-wire { stroke:color-mix(in srgb,var(--ballot-action) 55%,#a85f43); stroke-width:3; }
+.room-pipe { stroke:var(--ballot-selection); stroke-width:5; }
+.room-wave { stroke:#9de3be; stroke-width:1.8; stroke-dasharray:140; }
+.room-scope-grid { stroke:var(--ballot-surface); opacity:.16; }
+.room-bubble { fill:var(--ballot-surface); stroke:none; }
+.room-gear { fill:var(--room-metal); stroke:var(--room-ink); stroke-width:6; stroke-dasharray:4 3; }
+.room-lamp-light { fill:var(--ballot-action); opacity:.14; stroke:none; }
+.room-gauge { transform-origin:116px 18px; } .room-arm { transform-origin:55px 104px; }
+.exhibition-room[data-preview="true"] .room-prop { top:39px; height:115px; }
+.exhibition-room[data-preview="true"] .room-blueprint { top:46px; }
+.exhibition-room[data-preview="true"] .room-plaque { display:none; }
+.exhibition-room[data-preview="true"] .room-track { top:17px; }
+@media(min-width:700px) {
+  .exhibition-room[data-preview="false"] .room-prop { top:7%; width:24%; height:27%; }
+  .exhibition-room[data-preview="false"] .room-prop-left { left:2%; }
+  .exhibition-room[data-preview="false"] .room-prop-right { right:2%; }
+  .exhibition-room[data-preview="false"] .room-blueprint { top:8%; left:44%; width:12%; max-height:130px; }
+  .exhibition-room[data-preview="false"] .room-plaque { top:25%; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .room-led { animation:room-led 9s 2s ease-in-out infinite; }
+  .room-wave { animation:room-trace 11s 1s linear infinite; }
+  .room-bubble { animation:room-bubble 8s 2s ease-in-out infinite; }
+  .room-bubble.second { animation-delay:5s; }
+  .room-gauge { animation:room-gauge 14s ease-in-out infinite; }
+  .room-arm { animation:room-arm 16s 2s ease-in-out infinite; }
+  .room-part { animation:room-part 16s 2s ease-in-out infinite; }
+}
+@keyframes room-led { 0%,65%,80%,100%{fill:#78d4ac} 72%{fill:#d9ffe5;filter:drop-shadow(0 0 3px #a7ffcc)} }
+@keyframes room-trace { 0%,65%,100%{stroke-dashoffset:0} 67%{stroke-dashoffset:140} 82%{stroke-dashoffset:0} }
+@keyframes room-bubble { 0%,45%,100%{transform:translateY(0);opacity:.75} 85%,95%{transform:translateY(-29px);opacity:0} }
+@keyframes room-gauge { 0%,50%,100%{transform:rotate(0)} 70%{transform:rotate(12deg)} }
+@keyframes room-arm { 0%,60%,100%{transform:rotate(0)} 75%,84%{transform:rotate(-5deg)} }
+@keyframes room-part { 0%,60%,100%{transform:translateX(0);opacity:1} 85%{transform:translateX(63px);opacity:1} 90%,95%{transform:translateX(63px);opacity:0} }
+
+.room-ledge { fill:color-mix(in srgb,var(--ballot-selection) 18%,var(--ballot-page)); stroke:color-mix(in srgb,var(--ballot-heading) 22%,var(--ballot-page)); }
+.room-signal { stroke:var(--ballot-selection); stroke-width:2.5; stroke-dasharray:.15 .85; }
+@media(prefers-reduced-motion:no-preference) {
+  .room-signal { animation:room-signal 12s 2s linear infinite; }
+  .room-sensor { animation:room-sensor 16s 2s ease-in-out infinite; }
+}
+@keyframes room-signal { 0%,65%{stroke-dashoffset:0;opacity:0} 68%{opacity:1} 85%{stroke-dashoffset:-1;opacity:1} 90%,100%{stroke-dashoffset:-1;opacity:0} }
+@keyframes room-sensor { 0%,78%,90%,100%{fill:#78d4ac} 84%{fill:#d9ffe5;filter:drop-shadow(0 0 3px #a7ffcc)} }

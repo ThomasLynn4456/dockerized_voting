@@ -1,0 +1,126 @@
+.fullscreen-home {
+  flex: 1;
+  min-height: calc(100svh - var(--navbar-height));
+  min-height: calc(100dvh - var(--navbar-height));
+  background: var(--ballot-page);
+}
+
+.fullscreen-glass {
+  --glass-gutter: clamp(18px, 5vw, 72px);
+  position: relative;
+  display: grid;
+  align-items: end;
+  min-height: inherit;
+  overflow: hidden;
+  isolation: isolate;
+  color: var(--ballot-heading);
+  background: radial-gradient(ellipse at 48% 28%, var(--ballot-surface), transparent 72%),
+    linear-gradient(135deg, var(--ballot-page), var(--ballot-selected-fill));
+}
+
+.fullscreen-glass-stage,
+.fullscreen-glass-viewport,
+.fullscreen-glass-touch {
+  position: absolute;
+  inset: 0;
+}
+
+.fullscreen-glass-stage > .hanging-gallery {
+  height: 100%;
+  min-height: 0;
+  background: transparent;
+}
+
+.fullscreen-glass-stage .hanging-stage { --pane-width: clamp(130px, 40%, 320px); }
+.fullscreen-glass-stage :is(.hanging-pane, .hanging-trigger, .hanging-shards) { top: 46%; height: min(57%, 420px); }
+.fullscreen-glass-stage .hanging-control { top: 46%; }
+.fullscreen-glass-stage .hanging-control.previous { left: var(--glass-gutter); }
+.fullscreen-glass-stage .hanging-control.next { right: var(--glass-gutter); }
+.fullscreen-glass-stage .hanging-footer.fullscreen-glass-sr { position: absolute; }
+
+.fullscreen-glass-viewport { visibility: hidden; touch-action: pan-y pinch-zoom; }
+.fullscreen-glass-viewport[data-ready="true"] { visibility: visible; }
+.fullscreen-glass-canvas { display: block; width: 100%; height: 100%; }
+
+.fullscreen-glass-touch {
+  border: 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
+}
+
+.fullscreen-glass-viewport[data-dragging] .fullscreen-glass-touch { cursor: grabbing; }
+
+.fullscreen-glass-caption {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  column-gap: 22px;
+  row-gap: 12px;
+  padding: clamp(32px, 8vh, 86px) var(--glass-gutter) clamp(18px, 4vh, 42px);
+  background: linear-gradient(to top, var(--ballot-page) 10%,
+    color-mix(in srgb, var(--ballot-page) 90%, transparent) 58%, transparent);
+  pointer-events: none;
+}
+
+.fullscreen-glass-copy { display: grid; gap: 7px; min-width: 0; }
+.fullscreen-glass .fullscreen-glass-copy h1 {
+  font: italic 400 clamp(2.5rem, 7vw, 5.6rem)/.99 Georgia, serif;
+  letter-spacing: -.045em;
+}
+.fullscreen-glass-copy > p:last-child { color: var(--ballot-muted); font-size: var(--text-small); }
+
+.fullscreen-glass-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.fullscreen-glass-tools [role="status"] {
+  margin-right: 6px;
+  color: var(--ballot-muted);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fullscreen-glass .fullscreen-glass-button {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 2px 8px;
+  border: 1px solid var(--ballot-border);
+  border-radius: 999px;
+  color: var(--ballot-heading);
+  background: var(--ballot-surface);
+  box-shadow: var(--panel-shadow);
+  font: 650 1.4rem/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.fullscreen-glass-button:is(:hover, :active) { background: var(--ballot-selected-fill); }
+.fullscreen-glass :is(.fullscreen-glass-button, .fullscreen-glass-touch):focus-visible {
+  outline: 3px solid var(--ballot-focus);
+  outline-offset: -3px;
+}
+.fullscreen-glass :is(.fullscreen-glass-play, .fullscreen-glass-signout) { padding-inline: 12px; font: 650 var(--text-small)/1 var(--font-ui); }
+.fullscreen-glass-signout { position: absolute; z-index: 2; top: 16px; right: var(--glass-gutter); }
+
+.fullscreen-glass-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 550px) {
+  .fullscreen-glass-caption { padding-top: 22px; }
+  .fullscreen-glass-stage :is(.hanging-pane, .hanging-trigger, .hanging-shards) { top: 43%; }
+  .fullscreen-glass-stage .hanging-control { top: 43%; }
+}

@@ -3,12 +3,14 @@ import { BrowserRouter, Routes, Route, useLocation, Navigate } from "react-route
 
 import Navbar from "./components/Navbar";
 import RequireAdmin from "./components/RequireAdmin";
+import ExhibitionPage from "./components/ExhibitionPage";
+import { ballotThemeStyle } from "./utils/ballotAppearance";
 import usePublishedBallotTheme from "./utils/usePublishedBallotTheme";
 
 import Welcome from "./pages/Welcome";
 import "./Responsive.css";
 
-const Home = lazy(() => import("./pages/Home"));
+import Home from "./pages/Home";
 const Login = lazy(() => import("./pages/Login"));
 const StudentBallot = lazy(() => import("./pages/StudentBallot"));
 const About = lazy(() => import("./pages/About"));
@@ -22,48 +24,50 @@ function AppContent() {
     const hideNavbarOn = ["/", "/welcome", "/login", "/dashboard", "/teacher-vote"];
     const path = location.pathname.toLowerCase().replace(/\/$/, "") || "/";
     const showNavbar = !hideNavbarOn.includes(path);
-    const { theme, navbarColor, ballotHeader, themeError, retryTheme } = usePublishedBallotTheme(showNavbar ? path : null);
+    const { theme, navbarColor, ballotHeader, homeDecorationId } = usePublishedBallotTheme();
 
     return (
-        <>
-            <Suspense fallback={<main className="route-loading" role="status">Loading page…</main>}>
-                <Routes>
-                    {/* Public pages */}
-                    <Route path="/" element={<Welcome />} />
-                    <Route path="/welcome" element={<Welcome resumeSession />} />
-                    <Route path="/about" element={<About />} />
-                    <Route path="/login" element={<Login />} />
+        <div className="site-shell" data-ballot-theme={theme.id} style={ballotThemeStyle(theme)}>
+            <ExhibitionPage path={path} presetId={homeDecorationId}>
+                <Suspense fallback={<main className="route-loading" role="status">Loading page…</main>}>
+                    <Routes>
+                        {/* Public pages */}
+                        <Route path="/" element={<Welcome />} />
+                        <Route path="/welcome" element={<Welcome resumeSession />} />
+                        <Route path="/about" element={<About />} />
+                        <Route path="/login" element={<Login />} />
 
-                    {/* Student isolated area */}
-                    <Route path="/home" element={<Home theme={theme} />} />
-                    <Route path="/student" element={<Home theme={theme} />} />
+                        {/* Student isolated area */}
+                        <Route path="/home" element={<Home decorationId={homeDecorationId} />} />
+                        <Route path="/student" element={<Home decorationId={homeDecorationId} />} />
 
-                    <Route path="/boy" element={<StudentBallot key="male" division="male" theme={theme} ballotHeader={ballotHeader} themeError={themeError} retryTheme={retryTheme} />} />
-                    <Route path="/student/boy" element={<StudentBallot key="male" division="male" theme={theme} ballotHeader={ballotHeader} themeError={themeError} retryTheme={retryTheme} />} />
+                        <Route path="/boy" element={<StudentBallot key="male" division="male" ballotHeader={ballotHeader} />} />
+                        <Route path="/student/boy" element={<StudentBallot key="male" division="male" ballotHeader={ballotHeader} />} />
 
-                    <Route path="/girl" element={<StudentBallot key="female" division="female" theme={theme} ballotHeader={ballotHeader} themeError={themeError} retryTheme={retryTheme} />} />
-                    <Route path="/student/girl" element={<StudentBallot key="female" division="female" theme={theme} ballotHeader={ballotHeader} themeError={themeError} retryTheme={retryTheme} />} />
+                        <Route path="/girl" element={<StudentBallot key="female" division="female" ballotHeader={ballotHeader} />} />
+                        <Route path="/student/girl" element={<StudentBallot key="female" division="female" ballotHeader={ballotHeader} />} />
 
-                    <Route path="/result" element={<Result theme={theme} />} />
-                    <Route path="/student/result" element={<Result theme={theme} />} />
+                        <Route path="/result" element={<Result />} />
+                        <Route path="/student/result" element={<Result />} />
 
-                    {/* Other pages */}
-                    <Route path="/dashboard" element={
-                        <RequireAdmin>
-                            <Suspense fallback={<main className="voter-main voter-width" role="status">Loading dashboard…</main>}>
-                                <Dashboard />
-                            </Suspense>
-                        </RequireAdmin>
-                    } />
-                    <Route path="/teacher-vote" element={<TeacherVotePage />} />
+                        {/* Other pages */}
+                        <Route path="/dashboard" element={
+                            <RequireAdmin>
+                                <Suspense fallback={<main className="route-loading" role="status">Loading dashboard…</main>}>
+                                    <Dashboard />
+                                </Suspense>
+                            </RequireAdmin>
+                        } />
+                        <Route path="/teacher-vote" element={<TeacherVotePage />} />
 
-                    {/* Fallback route */}
-                    <Route path="*" element={<Navigate to="/welcome" replace />} />
-                </Routes>
-            </Suspense>
+                        {/* Fallback route */}
+                        <Route path="*" element={<Navigate to="/welcome" replace />} />
+                    </Routes>
+                </Suspense>
+            </ExhibitionPage>
 
-            {showNavbar && <Navbar theme={theme} color={navbarColor} />}
-        </>
+            {showNavbar && <Navbar color={navbarColor} />}
+        </div>
     );
 }
 

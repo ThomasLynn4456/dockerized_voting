@@ -1,14 +1,13 @@
 :root {
-  --gold: #D4AF37;
   --nav-h: 68px;
   --navbar-height: calc(var(--nav-h) + env(safe-area-inset-bottom));
 }
 
 .navbar {
-  --nav-surface: var(--navbar-preset-background, var(--ballot-action, #ffd65a));
-  --nav-text: var(--navbar-preset-text, var(--ballot-action-text, #142e46));
-  --nav-hover: var(--navbar-preset-hover, var(--ballot-hover, #ffca35));
-  --nav-pressed: var(--navbar-preset-pressed, var(--ballot-pressed, #f2b91f));
+  --nav-surface: var(--navbar-preset-background, var(--ballot-action));
+  --nav-text: var(--navbar-preset-text, var(--ballot-action-text));
+  --nav-hover: var(--navbar-preset-hover, var(--ballot-hover));
+  --nav-pressed: var(--navbar-preset-pressed, var(--ballot-pressed));
   position: fixed;
   bottom: 0;
   left: 0;
@@ -16,11 +15,12 @@
   height: var(--navbar-height);
   padding: 3px max(8px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(8px, env(safe-area-inset-left));
   display: flex;
-  justify-content: space-around;
+  justify-content: center;
+  gap: clamp(2px, .8vw, 10px);
   align-items: center;
   background: var(--nav-surface);
   border-top: 1px solid var(--nav-pressed);
-  box-shadow: 0 -4px 14px #0002;
+  box-shadow: 0 -2px 12px color-mix(in srgb, var(--ballot-heading), transparent 94%);
   z-index: 1000;
 }
 
@@ -33,7 +33,9 @@
 }
 
 .navbar .nav-item {
-  min-width: 48px;
+  flex: 1 1 0;
+  min-width: 42px;
+  max-width: 112px;
   height: 56px;
   display: flex;
   flex-direction: column;
@@ -48,6 +50,7 @@
   text-decoration: none;
   font: 650 clamp(11px, 1.8vw, 14px)/var(--leading-label) var(--font-ui);
   cursor: pointer;
+  transition: background-color var(--ui-transition);
 }
 
 .navbar-preview.navbar .nav-item { transition: none; }
@@ -58,15 +61,6 @@
   width: 30px;
   height: 26px;
   font: 600 20px/1 system-ui, sans-serif;
-}
-
-.navbar .nav-item span { text-transform: uppercase; }
-.navbar .nav-item span { letter-spacing: .055em; }
-
-@media (prefers-reduced-motion: no-preference) {
-  .navbar:not(.navbar-preview) .nav-item { transition: background-color 180ms; }
-  .navbar:not(.navbar-preview) .nav-glyph { transition: transform 180ms; }
-  .navbar:not(.navbar-preview) .nav-item:active .nav-glyph { transform: scale(.92); }
 }
 
 .nav-person {

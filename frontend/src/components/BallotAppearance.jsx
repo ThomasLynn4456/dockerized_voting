@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  DEFAULT_BALLOT_HEADER, MATCH_BALLOT, ballotThemeStyle, fetchBallotAppearance, navbarColorStyle, publishBallotTheme, publishNavbarColor,
+  DEFAULT_BALLOT_HEADER, HOME_DECORATIONS, MATCH_BALLOT, ballotThemeStyle, fetchBallotAppearance,
+  getHomeDecoration, navbarColorStyle, publishBallotTheme, publishNavbarColor, saveHomeDecoration,
 } from "../utils/ballotAppearance";
 import BallotHeaderEditor from "./BallotHeaderEditor";
+import HomeDecoration from "./HomeDecoration";
 import StudentBallotView from "./StudentBallotView";
 import Navbar from "./Navbar";
 import "./BallotAppearance.css";
@@ -114,13 +116,44 @@ function NavbarColorPicker({ colors, theme, published, selected, publishing, onS
   );
 }
 
+function HomeDecorationPicker({ selected, publishing, onSelect }) {
+  return (
+    <div className="appearance-layout appearance-decoration-layout">
+      <fieldset className="appearance-room-picker">
+        <legend>Exhibition room</legend>
+        <p>Furnish Home, sign-in, ballots, and results. About stays plain. Your room choice stays separate from the color theme.</p>
+        <div className="appearance-room-options">
+          {HOME_DECORATIONS.map(({ id, name }) => <label className="appearance-room-option" key={id} data-selected={id === selected.id}>
+            <div className="appearance-room-thumbnail"><HomeDecoration presetId={id} preview />
+              <span className="appearance-room-photo" />
+            </div>
+            <span><input type="radio" name="exhibition-room" value={id} checked={id === selected.id} disabled={publishing}
+              onChange={() => onSelect(id)} />{name}</span>
+          </label>)}
+        </div>
+      </fieldset>
+      <section className="appearance-decoration-preview" aria-label="Exhibition room preview">
+        <p>Selected for preview · {selected.name}</p>
+        <div className="appearance-decoration-sample appearance-room-full-preview">
+          <HomeDecoration key={selected.id} presetId={selected.id} preview />
+          <span className="appearance-room-photo" />
+          <div className="appearance-room-preview-copy">Light, held still.<small>MTU Freshers’ Welcome</small></div>
+        </div>
+        <p>Only saving makes this room visible to students.</p>
+      </section>
+    </div>
+  );
+}
+
 export default function BallotAppearance({ status }) {
   const [appearance, setAppearance] = useState(null);
   const [editor, setEditor] = useState("theme");
   const editingNavbar = editor === "navbar";
   const editingHeader = editor === "header";
+  const editingDecoration = editor === "decoration";
   const [themeDraft, setThemeDraft] = useState(null);
   const [navbarDraft, setNavbarDraft] = useState(null);
+  const [decorationDraft, setDecorationDraft] = useState(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [loadError, setLoadError] = useState("");
   const [publishing, setPublishing] = useState(false);
@@ -154,10 +187,18 @@ export default function BallotAppearance({ status }) {
   const navbarColors = [matchBallotColor, ...(appearance.navbarColors ?? [])];
   const publishedColor = navbarColors.find((color) => color.id === appearance.activeNavbarColorId) ?? matchBallotColor;
   const selectedColor = navbarColors.find((color) => color.id === navbarDraft) ?? publishedColor;
+  const publishedDecoration = getHomeDecoration(appearance.homeDecorationId);
+  const selectedDecoration = getHomeDecoration(decorationDraft ?? publishedDecoration.id);
   const ballotHeader = appearance.ballotHeader ?? DEFAULT_BALLOT_HEADER;
-  const published = editingNavbar ? publishedColor : publishedTheme;
-  const selected = editingNavbar ? selectedColor : selectedTheme;
-  const setDraft = editingNavbar ? setNavbarDraft : setThemeDraft;
+  const editors = {
+    theme: { published: publishedTheme, selected: selectedTheme, setDraft: setThemeDraft, publish: publishBallotTheme,
+      heading: "Published theme", label: "Publish theme", success: "Theme published across the site." },
+    navbar: { published: publishedColor, selected: selectedColor, setDraft: setNavbarDraft, publish: publishNavbarColor,
+      heading: "Published navbar color", label: "Publish navbar color", success: "Navbar color published for students." },
+    decoration: { published: publishedDecoration, selected: selectedDecoration, setDraft: setDecorationDraft, publish: saveHomeDecoration,
+      heading: "Published exhibition room", label: "Save room", success: "Exhibition room saved." },
+  };
+  const { published, selected, setDraft, publish, heading, label, success } = editors[editor] ?? editors.theme;
   const hasChanges = selected.id !== published.id;
 
   function selectDraft(id) {
@@ -171,10 +212,10 @@ export default function BallotAppearance({ status }) {
     setPublishing(true);
     setFeedback(null);
     try {
-      const saved = editingNavbar ? await publishNavbarColor(selected.id) : await publishBallotTheme(selected.id);
+      const saved = await publish(selected.id);
       setAppearance(saved);
       setDraft(null);
-      setFeedback({ message: editingNavbar ? "Navbar color published for students." : "Theme published for students." });
+      setFeedback({ message: success });
     } catch (error) {
       setFeedback({ error: true, message: error.message || "Could not publish the change." });
     } finally {
@@ -198,10 +239,12 @@ export default function BallotAppearance({ status }) {
           onClick={() => switchEditor("navbar")}>Navbar colors</button>
         <button type="button" className="secondary-button" aria-pressed={editingHeader} disabled={publishing}
           onClick={() => switchEditor("header")}>Ballot header</button>
+        <button type="button" className="secondary-button" aria-pressed={editingDecoration} disabled={publishing}
+          onClick={() => switchEditor("decoration")}>Exhibition room</button>
       </div>
       <section className="appearance-live" aria-labelledby="appearance-live-heading">
         <div>
-          <h2 id="appearance-live-heading">{editingHeader ? "Published ballot header" : editingNavbar ? "Published navbar color" : "Published theme"}</h2>
+          <h2 id="appearance-live-heading">{editingHeader ? "Published ballot header" : heading}</h2>
           <strong>{editingHeader ? ballotHeader.title : published.name}</strong>
         </div>
         <span className="appearance-state is-live">Live</span>
@@ -212,6 +255,8 @@ export default function BallotAppearance({ status }) {
           onPublished={setAppearance} renderPreview={header => (
             <BallotPreview theme={publishedTheme} navbarColor={publishedColor} ballotHeader={header} status={status} />
           )} />
+      ) : editingDecoration ? (
+        <HomeDecorationPicker selected={selectedDecoration} publishing={publishing} onSelect={selectDraft} />
       ) : editingNavbar ? (
         <NavbarColorPicker colors={navbarColors} theme={publishedTheme} published={publishedColor}
           selected={selectedColor} publishing={publishing} onSelect={selectDraft} ballotHeader={ballotHeader} status={status} />
@@ -234,7 +279,8 @@ export default function BallotAppearance({ status }) {
           <button type="button" className="secondary-button" disabled={!hasChanges || publishing}
             onClick={() => selectDraft(published.id)}>Discard changes</button>
           <button type="button" className="primary-button" disabled={!hasChanges || publishing} onClick={handlePublish}>
-            {publishing ? "Publishing…" : feedback?.error ? "Retry publish" : editingNavbar ? "Publish navbar color" : "Publish theme"}
+            {publishing ? (editingDecoration ? "Saving…" : "Publishing…")
+              : feedback?.error ? (editingDecoration ? "Retry save" : "Retry publish") : label}
           </button>
         </div>
       </div>}

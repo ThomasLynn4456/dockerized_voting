@@ -1,11 +1,13 @@
-export default function CandidateProfile({ candidate, number, nameId }) {
+import LineReveal from "./LineReveal";
+
+export default function CandidateProfile({ candidate, number, nameId, animateName = true }) {
   const { name, age, major, talent } = candidate;
   const details = [["Age", age], ["Major", major], ["Talent", talent]].filter(([, value]) => value);
 
   return (
     <>
       <div className="voter-candidate-heading">
-        <h3 id={nameId}>{name}</h3>
+        <LineReveal as="h3" id={nameId} enabled={animateName} direction="right">{name}</LineReveal>
         <span>No. {number}</span>
       </div>
       {details.length > 0 && (

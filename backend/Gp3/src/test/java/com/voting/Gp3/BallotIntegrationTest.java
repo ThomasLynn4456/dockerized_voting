@@ -1,8 +1,11 @@
 package com.voting.Gp3;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -14,8 +17,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
 
 import com.voting.Gp3.controller.CandidateController;
+import com.voting.Gp3.controller.CandidateController.GalleryEdit;
 import com.voting.Gp3.controller.TitleController;
 import com.voting.Gp3.entity.CandidateImage;
 import com.voting.Gp3.entity.TeacherVoteToken;
@@ -23,6 +28,7 @@ import com.voting.Gp3.repository.CandidateImageRepository;
 import com.voting.Gp3.repository.TitleRepository;
 import com.voting.Gp3.repository.VoterRepository;
 import com.voting.Gp3.service.ElectionSettingService;
+import com.voting.Gp3.service.ImageStorageService.InvalidImageException;
 import com.voting.Gp3.service.TeacherVoteTokenService;
 import com.voting.Gp3.service.TitleTableService;
 
@@ -265,6 +271,57 @@ class BallotIntegrationTest {
             titleController.deleteTitle(findTitle(first).getId());
             titleController.deleteTitle(findTitle(second).getId());
         }
+    }
+
+    @Test
+    void multipartEditorUpdatesTheWholeGalleryAndRollsBackAnInvalidPhoto() {
+        String titleName = uniqueTitleName();
+        Candidate profile = new Candidate();
+        profile.setNo(2345);
+        profile.setGender("Male");
+        profile.setName("Original candidate name");
+        profile.setCategories(List.of(titleName));
+        byte[] png = Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==");
+        var photo = new MockMultipartFile("photo", "candidate.png", "image/png", png);
+        var galleryFile = new MockMultipartFile("galleryFiles", "gallery.png", "image/png", png);
+        var svg = new MockMultipartFile("galleryFiles", "invalid.png", "image/png", "<svg/>".getBytes());
+        var created = candidateController.createCandidateWithPhotos(profile, photo,
+                new GalleryEdit(List.of(), Arrays.asList(null, null)), List.of(galleryFile, galleryFile));
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        Long id = ((Candidate) ((List<?>) created.getBody()).getFirst()).getId();
+        try {
+            Candidate original = listedCandidate(id);
+            List<String> originalGallery = original.getGallery();
+            assertThat(original.getPhoto()).endsWith(".png");
+            assertThat(originalGallery).hasSize(2).doesNotHaveDuplicates();
+            titleTableService.vote(findTitle(titleName), id, "student");
+
+            profile.setName("Edited candidate name");
+            assertThatThrownBy(() -> candidateController.updateCandidateWithPhotos(id, profile, null,
+                    new GalleryEdit(originalGallery, Arrays.asList(originalGallery.getLast(), null, null)),
+                    List.of(galleryFile, svg))).isInstanceOf(InvalidImageException.class);
+            assertThat(listedCandidate(id).getGallery()).containsExactlyElementsOf(originalGallery);
+            assertThat(listedCandidate(id).getName()).isEqualTo("Original candidate name");
+
+            profile.setPhoto("");
+            assertThat(candidateController.updateCandidateWithPhotos(id, profile, null,
+                    new GalleryEdit(originalGallery, Arrays.asList(originalGallery.getLast(), null)),
+                    List.of(galleryFile)).getStatusCode()).isEqualTo(HttpStatus.OK);
+            Candidate updated = listedCandidate(id);
+            assertThat(updated.getPhoto()).isNull();
+            assertThat(updated.getName()).isEqualTo("Edited candidate name");
+            assertThat(updated.getGallery()).hasSize(2).startsWith(originalGallery.getLast())
+                    .doesNotContain(originalGallery.getFirst());
+            assertThat(updated.getTitleStudentVoteCounts()).containsEntry(titleName, 1);
+        } finally {
+            candidateController.deleteCandidate(id);
+            titleController.deleteTitle(findTitle(titleName).getId());
+        }
+    }
+
+    private Candidate listedCandidate(Long id) {
+        return candidateController.getCandidates().stream().filter(item -> id.equals(item.getId())).findFirst().orElseThrow();
     }
 
     @Test

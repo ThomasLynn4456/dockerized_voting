@@ -46,12 +46,17 @@ import org.springframework.test.web.servlet.request.AbstractMockHttpServletReque
 
 import com.voting.Gp3.Admin;
 import com.voting.Gp3.Voter;
+import com.voting.Gp3.controller.HomeGalleryController.GalleryDraft;
 import com.voting.Gp3.entity.BallotHeaderSettings;
+import com.voting.Gp3.entity.HomeGalleryPhoto;
 import com.voting.Gp3.repository.AdminRepository;
 import com.voting.Gp3.repository.VoterRepository;
 import com.voting.Gp3.service.ElectionSettingService;
+import com.voting.Gp3.service.HomeGalleryService;
 import com.voting.Gp3.service.TeacherVoteTokenService;
 import com.voting.Gp3.service.TelegramOtpService;
+
+import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = {
         "app.security.rate-limit.api-per-minute=40",
@@ -70,6 +75,8 @@ class SecurityIntegrationTest {
     @Autowired PasswordEncoder encoder;
     @Autowired TeacherVoteTokenService teacherTokens;
     @Autowired ElectionSettingService settings;
+    @Autowired HomeGalleryService homeGallery;
+    @Autowired ObjectMapper mapper;
     @MockitoBean TelegramOtpService telegram;
     private static final AtomicInteger addresses = new AtomicInteger();
     private String ip;
@@ -257,6 +264,54 @@ class SecurityIntegrationTest {
     }
 
     @Test
+    void homepageDecorationIsValidatedAndSavedSeparatelyFromTheTheme() throws Exception {
+        String appearance = "/api/titles/appearance";
+        String endpoint = appearance + "/home-decoration";
+        String bridge = "{\"decorationId\":\"civil\"}";
+        var previous = settings.getSetting();
+        Admin admin = admins.save(new Admin(unique(), unique() + "@example.test", encoder.encode("valid-password")));
+        try {
+            settings.updateBallotTheme("sky-sunflower");
+            settings.updateHomeDecoration(null);
+            mvc.perform(at(get(appearance))).andExpect(status().isOk())
+                    .andExpect(header().string("Cache-Control", "no-store"))
+                    .andExpect(jsonPath("$.homeDecorationId").value("none"));
+            settings.updateHomeDecoration("retired-preset");
+            mvc.perform(at(get(appearance))).andExpect(jsonPath("$.homeDecorationId").value("none"));
+
+            Session visitor = csrf();
+            mvc.perform(at(secured(put(endpoint), visitor)).contentType(MediaType.APPLICATION_JSON).content(bridge))
+                    .andExpect(status().isForbidden());
+
+            Session administrator = csrf();
+            mvc.perform(at(secured(post("/api/auth/login"), administrator)).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"email\":\"" + admin.getEmail() + "\",\"password\":\"valid-password\"}"))
+                    .andExpect(status().isOk());
+            mvc.perform(at(put(endpoint)).session(administrator.session()).contentType(MediaType.APPLICATION_JSON).content(bridge))
+                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("INVALID_CSRF_TOKEN"));
+            mvc.perform(at(secured(put(endpoint), administrator)).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"decorationId\":\"unsupported\"}")).andExpect(status().isBadRequest());
+            mvc.perform(at(secured(put(endpoint), administrator)).contentType(MediaType.APPLICATION_JSON).content(bridge))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.homeDecorationId").value("civil"))
+                    .andExpect(jsonPath("$.activeThemeId").value("sky-sunflower"));
+            assertThat(settings.getSetting().getHomeDecorationId()).isEqualTo("civil");
+
+            mvc.perform(at(secured(put(appearance), administrator)).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"themeId\":\"mint-teal\"}")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.homeDecorationId").value("civil"));
+            mvc.perform(at(get(appearance))).andExpect(jsonPath("$.activeThemeId").value("mint-teal"))
+                    .andExpect(jsonPath("$.homeDecorationId").value("civil"));
+            mvc.perform(at(secured(put(endpoint), administrator)).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"decorationId\":\"none\"}")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.homeDecorationId").value("none"));
+        } finally {
+            settings.updateHomeDecoration(previous.getHomeDecorationId());
+            settings.updateBallotTheme(previous.getBallotThemeId());
+            admins.deleteById(admin.getId());
+        }
+    }
+
+    @Test
     void adminCanPublishWelcomeTextAndRasterPhotoForStudents() throws Exception {
         String endpoint = "/api/welcome";
         Admin admin = admins.save(new Admin(unique(), unique() + "@example.test", encoder.encode("valid-password")));
@@ -306,6 +361,56 @@ class SecurityIntegrationTest {
             settings.updateWelcome(previous.getWelcomeIntro(), true, previous.getWelcomeImage());
             admins.deleteById(admin.getId());
         }
+    }
+
+    @Test
+    void homeGalleryIsPublishedByAdminsAndRejectsStaleEdits() throws Exception {
+        String endpoint = "/api/home/gallery";
+        Admin admin = admins.save(new Admin(unique(), unique() + "@example.test", encoder.encode("valid-password")));
+        byte[] png = Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==");
+        var first = new MockMultipartFile("photos", "first.png", "image/png", png);
+        var second = new MockMultipartFile("photos", "second.png", "image/png", png);
+        var invalid = new MockMultipartFile("photos", "invalid.png", "image/png", "<svg/>".getBytes());
+        var initial = galleryDraft(List.of(), List.of(new HomeGalleryPhoto(null, "Campus"), new HomeGalleryPhoto(null, "Freshers")));
+        try {
+            mvc.perform(at(get(endpoint))).andExpect(status().isOk())
+                    .andExpect(header().string("Cache-Control", "no-store")).andExpect(jsonPath("$.length()").value(0));
+            Session visitor = csrf();
+            mvc.perform(at(secured(multipart(HttpMethod.PUT, endpoint).file(initial).file(first).file(second), visitor)))
+                    .andExpect(status().isForbidden());
+            Session administrator = csrf();
+            mvc.perform(at(secured(post("/api/auth/login"), administrator)).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"email\":\"" + admin.getEmail() + "\",\"password\":\"valid-password\"}"))
+                    .andExpect(status().isOk());
+            mvc.perform(at(multipart(HttpMethod.PUT, endpoint).file(initial).file(first).file(second))
+                    .session(administrator.session())).andExpect(status().isForbidden());
+            mvc.perform(at(secured(multipart(HttpMethod.PUT, endpoint).file(initial).file(first).file(invalid), administrator)))
+                    .andExpect(status().isBadRequest());
+            assertThat(homeGallery.getPhotos()).isEmpty();
+
+            mvc.perform(at(secured(multipart(HttpMethod.PUT, endpoint).file(initial).file(first).file(second), administrator)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$[0].alt").value("Campus"));
+            List<HomeGalleryPhoto> published = homeGallery.getPhotos();
+            mvc.perform(at(get(published.getFirst().src()))).andExpect(status().isOk()).andExpect(content().bytes(png));
+            mvc.perform(at(secured(multipart(HttpMethod.PUT, endpoint).file(initial).file(first).file(second), administrator)))
+                    .andExpect(status().isConflict());
+
+            var reorder = galleryDraft(published, List.of(published.getLast(), published.getFirst()));
+            mvc.perform(at(secured(multipart(HttpMethod.PUT, endpoint).file(reorder), administrator))).andExpect(status().isOk());
+            mvc.perform(at(get(endpoint))).andExpect(status().isOk()).andExpect(jsonPath("$[0].alt").value("Freshers"));
+            var remove = galleryDraft(homeGallery.getPhotos(), List.of(published.getLast()));
+            mvc.perform(at(secured(multipart(HttpMethod.PUT, endpoint).file(remove), administrator))).andExpect(status().isOk());
+            mvc.perform(at(get(published.getFirst().src()))).andExpect(status().isNotFound());
+        } finally {
+            homeGallery.publish(homeGallery.getPhotos(), List.of(), List.of());
+            admins.deleteById(admin.getId());
+        }
+    }
+
+    private MockMultipartFile galleryDraft(List<HomeGalleryPhoto> original, List<HomeGalleryPhoto> photos) throws Exception {
+        return new MockMultipartFile("gallery", "gallery.json", MediaType.APPLICATION_JSON_VALUE,
+                mapper.writeValueAsBytes(new GalleryDraft(original, photos)));
     }
 
     @Test

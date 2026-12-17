@@ -23,6 +23,10 @@ function saveAttempt(startedAt) {
   }
 }
 
+export function clearPendingTelegramLink() {
+  saveAttempt(0);
+}
+
 export default function useTelegramConnection() {
   const [startedAt, setStartedAt] = useState(readAttempt);
   const [linked, setLinked] = useState(false);
@@ -32,7 +36,7 @@ export default function useTelegramConnection() {
     setStartedAt(0);
     setLinked(false);
     setConnectionError("");
-    saveAttempt(0);
+    clearPendingTelegramLink();
   }
 
   function startConnection() {
@@ -59,7 +63,7 @@ export default function useTelegramConnection() {
     }
 
     async function check() {
-      if (checking || signal.aborted) return;
+      if (checking || signal.aborted || document.hidden) return;
       window.clearTimeout(timer);
       if (Date.now() >= startedAt + LINK_LIFETIME) {
         stopWithError("This connection expired. Open Telegram again to retry.");

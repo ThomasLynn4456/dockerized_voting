@@ -13,6 +13,10 @@
     --leading-label: 1.3;
     --tracking-heading: -0.025em;
     --tracking-display: -0.04em;
+    --site-width: 1120px;
+    --site-gutter: clamp(16px, 4vw, 40px);
+    --panel-radius: 20px;
+    --ui-transition: 180ms ease;
 }
 
 * {
@@ -53,52 +57,77 @@ body {
     touch-action: manipulation;
 }
 
+.site-shell {
+    min-height: 100dvh;
+    color-scheme: light;
+    color: var(--ballot-body);
+    background: var(--ballot-page);
+}
+
+[data-ballot-theme] {
+    --panel-shadow: 0 1px 2px color-mix(in srgb, var(--ballot-heading), transparent 93%),
+        0 12px 30px -22px color-mix(in srgb, var(--ballot-heading), transparent 65%);
+}
+
+.site-eyebrow {
+    color: var(--ballot-selection);
+    font-size: var(--text-caption);
+    font-weight: 720;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
 .route-loading {
-    width: min(1120px, calc(100% - 32px));
+    width: min(var(--site-width), calc(100% - 2 * var(--site-gutter)));
     margin-inline: auto;
     padding-block: 24px;
-    color: #425750;
+    color: var(--ballot-muted);
 }
+
+.signin-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 48px;
+    padding: 10px 14px;
+    border: 1px solid var(--ballot-selection);
+    border-radius: 10px;
+    color: var(--ballot-heading);
+    background: var(--ballot-page);
+    font-weight: 680;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color var(--ui-transition);
+}
+
+.signin-action:not(:disabled):hover { background: var(--ballot-selected-fill); }
+.signin-action:not(:disabled):active {
+    background: color-mix(in srgb, var(--ballot-selected-fill) 90%, var(--ballot-selection));
+}
+.signin-action:disabled {
+    border-color: var(--ballot-border);
+    color: var(--ballot-muted);
+    cursor: not-allowed;
+}
+form[aria-busy="true"] .signin-action:disabled { cursor: wait; }
+
+.card-grid-more { grid-column: 1 / -1; justify-self: center; width: fit-content; overflow-anchor: none; }
+.card-grid-more:focus-visible { outline: 3px solid var(--ballot-focus); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: no-preference) {
-    :where(.welcome-card, .auth-card, .voter-home-hero, .voter-intro,
-        .voter-reveal-card[data-revealed="true"]:not(.winner-revealed),
-        .voter-home-ballots[data-revealed="true"] .voter-division) {
-        animation: voter-surface-enter 420ms cubic-bezier(.2, .7, .2, 1);
+    [data-card-entry="waiting"]:not(:focus-within) { opacity: .8; translate: 0 6px; }
+    [data-card-entry="visible"]:not(:focus-within) {
+        animation: card-reveal 520ms cubic-bezier(.2, .7, .3, 1);
     }
 
-    :where(.voter-intro-text:is(h1, h2), .voter-intro-text > :is(h1, h2),
-        .auth-card h1, .ballot-live .ballot-event-title, .ballot-live .ballot-section-heading h2,
-        .voter-dialog[open] > h2, .welcome-otp-dialog[open] > h2,
-        .voter-home-ballots[data-revealed="true"] :is(h2, .voter-division strong),
-        .voter-reveal-card[data-revealed="true"] :is(h2, h3, .voter-account-identity strong)) {
-        animation: voter-heading-enter 580ms ease-out;
-    }
-
-    :where(.voter-intro-text > p, .auth-subtitle, .ballot-live .ballot-section-heading p,
-        .voter-dialog[open] > p, .welcome-otp-dialog[open] .welcome-otp-summary,
-        .voter-reveal-card[data-revealed="true"] :is(.voter-candidate-details, p)) {
-        animation: voter-copy-enter 440ms 45ms ease-out backwards;
-    }
-
-    :where(.voter-home-ballots[data-revealed="true"] .voter-division + .voter-division) {
-        animation-delay: 50ms;
+    @keyframes card-reveal {
+        from { opacity: .8; translate: 0 6px; }
+        to { opacity: 1; translate: 0 0; }
     }
 }
 
-@keyframes voter-surface-enter {
-    from { opacity: .88; translate: 0 10px; }
-    to { opacity: 1; translate: 0 0; }
-}
-
-@keyframes voter-heading-enter {
-    0% { opacity: .82; translate: 0 7px; text-shadow: none; }
-    42% { opacity: 1; text-shadow: 0 0 18px color-mix(in srgb,
-        var(--ballot-selection, var(--about-gold, var(--voter-accent, #32704e))), transparent 53%); }
-    100% { opacity: 1; translate: 0 0; text-shadow: none; }
-}
-
-@keyframes voter-copy-enter {
-    from { opacity: .86; translate: 0 5px; }
-    to { opacity: 1; translate: 0 0; }
+@media (prefers-reduced-motion: reduce) {
+    :root { --ui-transition: 0ms; }
 }

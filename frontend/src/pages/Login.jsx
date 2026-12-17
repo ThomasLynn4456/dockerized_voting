@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import LineReveal from "../components/LineReveal";
 import api from "../services/api";
 import { loginErrorMessage, loginRetryDelay, loginWaitLabel, readLoginCooldown, saveLoginCooldown } from "../utils/loginFeedback";
 import "./Auth.css";
 
 function Login() {
     const navigate = useNavigate();
+    const { state } = useLocation();
+    const sessionEnded = state?.adminSessionEnded === true;
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
     const [message, setMessage] = useState("");
@@ -58,9 +61,8 @@ function Login() {
                 password,
             });
 
-            setUsername("");
-            setPassword("");
-            navigate("/dashboard");
+            if (sessionEnded) navigate("/dashboard", { replace: true });
+            else window.location.replace("/dashboard");
         } catch (error) {
             const delay = loginRetryDelay(error);
             if (delay > 0) {
@@ -70,7 +72,6 @@ function Login() {
             } else {
                 setMessage(loginErrorMessage(error));
             }
-        } finally {
             setSubmitting(false);
         }
     };
@@ -80,14 +81,11 @@ function Login() {
 
             <div className="auth-card">
 
-                <p className="auth-brand">MTU Science And Tech Club</p>
-                <h1>Admin Login</h1>
-
-                <p className="auth-subtitle">
-                    Welcome back! Please login to your account.
-                </p>
+                <LineReveal as="p" className="site-eyebrow">MTU Science and Tech Club</LineReveal>
+                <LineReveal as="h1">Admin Login</LineReveal>
 
                 <form onSubmit={handleSubmit} noValidate aria-busy={submitting}>
+                    {sessionEnded && <p className="auth-session-note" role="status">Your admin session ended. Sign in again to continue.</p>}
                     {message && <div className="auth-error" role="alert">{message}</div>}
                     {coolingDown && (
                         <div className="auth-cooldown" id="login-cooldown">
@@ -112,7 +110,6 @@ function Login() {
                                 setFieldErrors(current => ({ ...current, username: "" }));
                                 setMessage("");
                             }}
-                            placeholder="Enter your username"
                             autoCapitalize="none"
                             autoCorrect="off"
                             spellCheck="false"
@@ -141,7 +138,6 @@ function Login() {
                                 setFieldErrors(current => ({ ...current, password: "" }));
                                 setMessage("");
                             }}
-                            placeholder="Enter your password"
                             autoComplete="current-password"
                             disabled={submitting}
                             aria-invalid={Boolean(fieldErrors.password)}
@@ -153,7 +149,7 @@ function Login() {
 
                     <button
                         type="submit"
-                        className={`auth-button${coolingDown ? " auth-button-cooldown" : ""}`}
+                        className="signin-action"
                         disabled={submitting || coolingDown}
                         aria-describedby={coolingDown ? "login-cooldown" : undefined}
                     >
@@ -161,6 +157,7 @@ function Login() {
                     </button>
 
                 </form>
+                <Link className="auth-back" to="/"><span aria-hidden="true">←</span> Student sign-in</Link>
 
             </div>
 

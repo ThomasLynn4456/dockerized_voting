@@ -17,6 +17,10 @@
   align-items: start;
   justify-items: start;
   gap: 12px;
+  padding: clamp(14px, 3.5cqw, 24px);
+  border: 1px solid var(--ballot-border);
+  border-radius: var(--panel-radius);
+  background: var(--ballot-selected-fill);
 }
 
 .ballot-title-content {
@@ -68,12 +72,8 @@
 }
 
 .ballot-logo[data-placeholder="true"] {
-  border: 1px dashed var(--ballot-border);
-  border-radius: 12px;
-  background: var(--ballot-surface);
-  color: var(--ballot-muted);
-  font-size: 14px;
-  font-weight: 700;
+  color: var(--ballot-selection);
+  font: 760 clamp(17px, 3.2cqw, 26px)/1 var(--font-heading);
 }
 
 .ballot-logo img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
@@ -104,13 +104,12 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 11px;
+  padding-block: 11px;
   border: 1px solid var(--ballot-border);
-  border-top: 3px solid color-mix(in srgb, var(--ballot-selection), var(--ballot-border) 55%);
-  border-radius: 20px;
+  border-radius: var(--panel-radius);
   background: var(--ballot-surface);
-  box-shadow: 0 3px 8px color-mix(in srgb, var(--ballot-heading), transparent 91%),
-    0 14px 32px -24px color-mix(in srgb, var(--ballot-heading), transparent 58%);
+  box-shadow: var(--panel-shadow);
+  transition: border-color var(--ui-transition), background-color var(--ui-transition);
 }
 
 .ballot-view .ballot-option[data-selected="true"] {
@@ -122,37 +121,13 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ballot-focus), transparent 84%);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .ballot-view .ballot-option { transition: border-color 180ms, background-color 180ms, box-shadow 180ms; }
-}
-
-@media (hover: hover) {
-  .ballot-view .ballot-option:hover:not(:focus-within) { box-shadow: 0 8px 22px color-mix(in srgb, var(--ballot-heading), transparent 86%); }
-}
-
-.ballot-card-photo {
-  position: relative;
-  aspect-ratio: 4 / 3;
-  max-height: 360px;
-  border-radius: 14px;
-  overflow: hidden;
-  background: var(--ballot-selected-fill);
-}
-
-.ballot-card-photo > .candidate-gallery { position: absolute; inset: 0; }
-
-.ballot-card-photo :is(.candidate-gallery, .gallery-placeholder) {
-  color: var(--ballot-muted);
-  background: var(--ballot-selected-fill);
-}
-
 .ballot-card-body {
   position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: 14px;
-  padding: 15px 4px 4px;
+  padding: 15px 5% 4px;
 }
 
 .ballot-view .voter-candidate-heading h3 {
@@ -200,7 +175,7 @@
   border: 1px solid var(--ballot-border);
   border-radius: 11px;
   color: var(--ballot-selection);
-  background: linear-gradient(105deg, var(--ballot-surface), color-mix(in srgb, var(--ballot-selected-fill), var(--ballot-surface) 70%));
+  background: var(--ballot-surface);
   font: 650 var(--text-body)/var(--leading-label) var(--font-ui);
   text-align: left;
   cursor: pointer;
@@ -327,9 +302,9 @@
 @media (max-width: 629px) {
   .ballot-view .ballot-inner { padding: 18px 14px 28px; gap: 18px; }
   .ballot-view .ballot-candidates { gap: 18px; }
-  .ballot-view .ballot-option { padding: 9px; border-radius: 17px; }
-  .ballot-card-photo { aspect-ratio: .98; max-height: none; border-radius: 13px; }
-  .ballot-card-body { gap: 13px; padding: 14px 3px 3px; }
+  .ballot-view .ballot-option { padding-block: 9px; border-radius: 17px; }
+  .ballot-card-photo { --gallery-ratio: .98; --gallery-max-height: min(300px, 50dvh); --gallery-radius: 13px; }
+  .ballot-card-body { gap: 13px; padding-block: 14px 3px; }
   .ballot-view .voter-candidate-details { gap: 11px 16px; }
   .ballot-view .ballot-option-action { min-height: 52px; }
 

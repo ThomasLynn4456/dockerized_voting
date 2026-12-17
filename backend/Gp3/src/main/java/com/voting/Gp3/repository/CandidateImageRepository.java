@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface CandidateImageRepository extends JpaRepository<CandidateImage, Long> {
     List<CandidateImage> findAllByCandidateOrderByDisplayOrderAscIdAsc(Candidate candidate);
+    boolean existsByImagePath(String imagePath);
 
     @Query("""
             select image.candidate.id as candidateId, image.imagePath as imagePath

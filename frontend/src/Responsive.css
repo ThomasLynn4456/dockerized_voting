@@ -1,39 +1,5 @@
-/* Shared phone refinements. The welcome route is intentionally excluded. */
+/* Shared phone refinements for the legacy teacher layout. */
 @media (max-width: 768px) {
-  /* About */
-  .about-page .about-content,
-  .about-page .about-heading,
-  .about-page .about-cards,
-  .about-page .about-thank-you {
-    width: 100%;
-  }
-
-  .about-page .about-content {
-    padding: 20px 14px 92px;
-  }
-
-  .about-page .about-cards {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-  }
-
-  /* Login */
-  .auth-page {
-    min-height: 100dvh;
-    padding: 20px 14px;
-  }
-
-  .auth-page .auth-card {
-    width: 100%;
-    padding: 26px 18px;
-    border-radius: 20px;
-  }
-
-  .auth-page .auth-button {
-    min-height: 48px;
-  }
-
-  /* Teacher ballot */
   .teacher-vote-page {
     min-height: 100dvh;
     padding-bottom: max(28px, env(safe-area-inset-bottom));

@@ -1,23 +1,23 @@
-import { useId, useLayoutEffect, useRef } from "react";
+import { memo, useId, useLayoutEffect, useRef } from "react";
 import CandidateGallery from "./CandidateGallery";
 import CandidateProfile from "./CandidateProfile";
 import BallotHeader from "./BallotHeader";
+import LineReveal from "./LineReveal";
+import ProgressiveCardGrid from "./ProgressiveCardGrid";
 import resolveCandidatePhoto from "../utils/candidatePhoto";
-import useViewportReveal from "../utils/useViewportReveal";
+import useNearViewport from "../utils/useNearViewport";
 import "./StudentBallotView.css";
 
-function CandidateOption({ candidate, number, draft, votedTitles, closed, submitting, onSelect, preview }) {
+const CandidateOption = memo(function CandidateOption({ candidate, number, draft, votedTitles, closed, submitting, onSelect, preview }) {
   const nameId = useId();
-  const { ref, revealed, ready, reveal } = useViewportReveal({ preload: true, disabled: preview });
+  const { ref, ready, load, entry } = useNearViewport({ eager: preview, preload: Boolean(candidate.photo || candidate.gallery?.length) });
   const selectedTitle = draft?.candidateId === candidate.id ? draft.title : null;
   return (
-    <article className="ballot-option voter-reveal-card" aria-labelledby={nameId} data-selected={Boolean(selectedTitle)}
-      ref={ref} data-revealed={revealed} onFocusCapture={reveal}>
-      <div className="ballot-card-photo">
-        <CandidateGallery candidate={candidate} resolveImageUrl={resolveCandidatePhoto} ready={ready} />
-      </div>
+    <article className="ballot-option" aria-labelledby={nameId} tabIndex={-1} data-selected={Boolean(selectedTitle)}
+      ref={ref} onFocusCapture={load} data-card-entry={entry}>
+      <CandidateGallery candidate={candidate} resolveImageUrl={resolveCandidatePhoto} className="ballot-card-photo" ready={ready} />
       <div className="ballot-card-body">
-        <CandidateProfile candidate={candidate} number={number} nameId={nameId} />
+        <CandidateProfile candidate={candidate} number={number} nameId={nameId} animateName={!preview} />
         {candidate.titles.length > 0 ? (
           <div className="ballot-option-actions" role="group" aria-label={`Categories for ${candidate.name}`}>
             {candidate.titles.map((title) => {
@@ -46,7 +46,7 @@ function CandidateOption({ candidate, number, draft, votedTitles, closed, submit
       </div>
     </article>
   );
-}
+});
 
 function VoteConfirmation({ choice, submitting, feedback, onSubmit, barRef }) {
   return (
@@ -104,9 +104,11 @@ export default function StudentBallotView({
         <BallotHeader settings={ballotHeader} status={status} preview={preview} />
 
         <div className="ballot-section-heading">
-          <CandidatesHeading id={candidatesHeading}>Candidates</CandidatesHeading>
-          <p>{allCompleted ? "You’ve voted in all categories on this ballot." : !canConfirm
-            ? "You can still browse candidates." : "Choose a category on a candidate’s card, then confirm your vote."}</p>
+          <LineReveal as={CandidatesHeading} id={candidatesHeading} enabled={!preview}>Candidates</LineReveal>
+          <LineReveal as="p" delay={85} enabled={!preview} direction="right">
+            {allCompleted ? "You’ve voted in all categories on this ballot." : !canConfirm
+              ? "You can still browse candidates." : "Choose a category on a candidate’s card, then confirm your vote."}
+          </LineReveal>
         </div>
 
         {feedback && (!feedback.error || !canConfirm) && (
@@ -119,12 +121,11 @@ export default function StudentBallotView({
         )}
         {nextAction}
         {candidates.length > 0 ? (
-          <section className="ballot-candidates" aria-labelledby={candidatesHeading}>
-            {candidates.map((candidate, index) => (
+          <ProgressiveCardGrid className="ballot-candidates" aria-labelledby={candidatesHeading} items={candidates}
+            eager={preview} moreLabel="Show more candidates" renderCard={(candidate, index) => (
               <CandidateOption key={candidate.id} candidate={candidate} number={candidate.no || index + 1} draft={activeDraft}
                 votedTitles={votedTitles} closed={closed} submitting={submitting} onSelect={onSelect} preview={preview} />
-            ))}
-          </section>
+            )} />
         ) : <p className="ballot-empty">No candidates have been added to this ballot.</p>}
         {canConfirm && (
           <VoteConfirmation choice={activeDraft && { name: candidate.name, title: activeDraft.title }}

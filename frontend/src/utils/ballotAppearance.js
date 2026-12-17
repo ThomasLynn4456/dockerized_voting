@@ -1,9 +1,14 @@
+import { defaultThemeId, themes } from "../../../backend/Gp3/src/main/resources/ballot-themes.json";
+import { defaultDecorationId, decorations } from "../../../backend/Gp3/src/main/resources/home-decorations.json";
 import apiFetch from "../services/apiFetch";
 import { announceUpdate } from "./liveRefresh";
 
 const appearanceUrl = "/api/titles/appearance";
 export const APPEARANCE_CHANNEL = "mtu-ballot-appearance";
 export const MATCH_BALLOT = "match-ballot";
+export const DEFAULT_BALLOT_THEME = themes.find((theme) => theme.id === defaultThemeId);
+export const HOME_DECORATIONS = decorations;
+export const DEFAULT_HOME_DECORATION = decorations.find((decoration) => decoration.id === defaultDecorationId);
 export const DEFAULT_BALLOT_HEADER = {
   title: "MTU Student King & Queen",
   layout: "side-by-side",
@@ -44,6 +49,14 @@ export function publishNavbarColor(colorId) {
 
 export function publishBallotHeader(formData) {
   return publishAppearance(`${appearanceUrl}/header`, formData);
+}
+
+export function saveHomeDecoration(decorationId) {
+  return publishAppearance(`${appearanceUrl}/home-decoration`, { decorationId });
+}
+
+export function getHomeDecoration(id) {
+  return decorations.find((decoration) => decoration.id === id) ?? DEFAULT_HOME_DECORATION;
 }
 
 export function ballotThemeStyle(theme) {

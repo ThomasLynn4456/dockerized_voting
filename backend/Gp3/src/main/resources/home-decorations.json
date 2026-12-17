@@ -1,0 +1,33 @@
+{
+  "defaultDecorationId": "none",
+  "decorations": [
+    {
+      "id": "none",
+      "name": "Plain homepage"
+    },
+    {
+      "id": "it",
+      "name": "IT Systems Lab"
+    },
+    {
+      "id": "civil",
+      "name": "Civil Engineering Studio"
+    },
+    {
+      "id": "electronics",
+      "name": "Electronics Lab"
+    },
+    {
+      "id": "chemical",
+      "name": "Chemical Engineering Lab"
+    },
+    {
+      "id": "architecture",
+      "name": "Architecture Studio"
+    },
+    {
+      "id": "mechatronics",
+      "name": "Mechatronics Workshop"
+    }
+  ]
+}

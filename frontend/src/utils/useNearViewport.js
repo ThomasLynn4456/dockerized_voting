@@ -24,25 +24,26 @@ function createObserver(rootMargin) {
   };
 }
 
-// Reuse the same observers across cards and start media before the visible entrance.
-const observeEntry = createObserver("0px 0px -24px");
 const observeNearby = createObserver("220px 0px");
+export const observeEntry = createObserver("0px 0px -64px");
+export const observeListEnd = createObserver("0px 0px 360px");
 
-export default function useViewportReveal({ preload = false, disabled = false } = {}) {
+export default function useNearViewport({ eager = false, preload = true } = {}) {
   const ref = useRef(null);
-  const supported = typeof IntersectionObserver !== "undefined";
-  const [entered, setEntered] = useState(false);
   const [nearby, setNearby] = useState(false);
-  const revealed = !disabled && (entered || !supported);
-  const ready = disabled || !preload || !supported || nearby || entered;
+  const [entry, setEntry] = useState("waiting");
+  const supported = typeof IntersectionObserver !== "undefined";
+  const ready = eager || nearby || entry !== "waiting" || !supported;
 
   useEffect(() => {
-    if (!disabled && supported && !revealed && ref.current) return observeEntry(ref.current, () => setEntered(true));
-  }, [disabled, supported, revealed]);
+    if (preload && !ready && ref.current) return observeNearby(ref.current, () => setNearby(true));
+  }, [preload, ready]);
 
   useEffect(() => {
-    if (!ready && ref.current) return observeNearby(ref.current, () => setNearby(true));
-  }, [ready]);
+    if (!eager && supported && entry === "waiting" && ref.current) {
+      return observeEntry(ref.current, () => setEntry((state) => state === "waiting" ? "visible" : state));
+    }
+  }, [eager, supported, entry]);
 
-  return { ref, revealed, ready, reveal: () => setEntered(true) };
+  return { ref, ready, load: () => setEntry("focused"), entry: eager || !supported ? undefined : entry };
 }

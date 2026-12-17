@@ -120,7 +120,7 @@ public class ImageStorageService {
         return storeImage(file.getBytes(), ImageFormat.fromMimeType(mimeType));
     }
 
-    public String storeBallotLogo(MultipartFile file) throws IOException {
+    public String storeRasterImage(MultipartFile file) throws IOException {
         try (var input = new BufferedInputStream(file.getInputStream())) {
             input.mark(IMAGE_HEADER_BYTES);
             byte[] header = input.readNBytes(IMAGE_HEADER_BYTES);
@@ -129,7 +129,7 @@ public class ImageStorageService {
                 format = Arrays.stream(ImageFormat.values()).filter(type -> type.matches(header)).findFirst().orElse(null);
             }
             if (format == null) {
-                throw new InvalidImageException("Choose a supported raster logo. " + SUPPORTED_PHOTOS);
+                throw new InvalidImageException(SUPPORTED_PHOTOS);
             }
             input.reset();
             return storeImage(input, format);
@@ -262,6 +262,10 @@ public class ImageStorageService {
         try {
             if (filePath.startsWith(imageStorageDirectory)) {
                 Files.deleteIfExists(filePath);
+                for (int width : new int[] {480, 960, 1440}) {
+                    Files.deleteIfExists(imageStorageDirectory.resolve(".home-thumbnails")
+                            .resolve(filePath.getFileName() + "." + width + ".jpg"));
+                }
             }
         } catch (IOException e) {
             throw new IllegalStateException("Failed to delete image file", e);

@@ -1,39 +1,25 @@
 import apiFetch from "../services/apiFetch";
 import CategoryVoteTables from "../components/CategoryVoteTables";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { AdminSessionContext, clearCandidateDraft, readCandidateDraft } from "../utils/adminSession";
 import { buildDashboardResults } from "../utils/dashboardResults";
 import brandLogo from "./img/logo1.png";
 import DashboardIcon from "../components/DashboardIcon";
 import BallotAppearance from "../components/BallotAppearance";
 import WelcomeEditor from "../components/WelcomeEditor";
+import HomeGalleryEditor from "../components/HomeGalleryEditor";
 import VoteWeightEditor from "../components/VoteWeightEditor";
 import "./Dashboard.css";
 import { fetchVoteWeights } from "../services/voteWeights";
 import { saveVotingTime, useVotingSchedule, useVotingCountdown } from "../utils/votingTime";
 import { announceBallotCatalogUpdate } from "../utils/useBallotCatalog";
 import CandidateGallery from "../components/CandidateGallery";
+import CandidateEditor from "../components/CandidateEditor";
 import { VotingStatus } from "../components/VoterLayout";
 
 const API_URL = "/api/candidates";
 const TITLES_API_URL = "/api/titles";
 const TeacherAccess = lazy(() => import("../components/TeacherAccess"));
-
-const PHOTO_TYPES = new Map([
-    ["jpg", "image/jpeg"], ["jpeg", "image/jpeg"], ["png", "image/png"], ["gif", "image/gif"],
-    ["bmp", "image/bmp"], ["webp", "image/webp"], ["avif", "image/avif"], ["heic", "image/heic"], ["heif", "image/heif"],
-]);
-const PHOTO_ACCEPT = Array.from(PHOTO_TYPES.keys(), extension => `.${extension}`).join(",");
-const PHOTO_MIME_TYPES = new Set([...PHOTO_TYPES.values(), "image/jpg"]);
-const PHOTO_TYPE_ERROR = "SVG files are not supported. Choose a JPEG, PNG, GIF, BMP, WebP, AVIF, HEIC, or HEIF photo.";
-
-function candidatePhotoBlob(file) {
-    if (/\.svgz?$/i.test(file.name)) return null;
-    const type = file.type.toLowerCase();
-    if (PHOTO_MIME_TYPES.has(type)) return file;
-    if (type && type !== "application/octet-stream") return null;
-    const fallback = PHOTO_TYPES.get(file.name.split(".").pop().toLowerCase());
-    return fallback ? file.slice(0, file.size, fallback) : null;
-}
 
 function formatLocalDeadline(value) {
     if (!value) return "";
@@ -43,36 +29,19 @@ function formatLocalDeadline(value) {
 }
 
 function Dashboard() {
+    const { email } = useContext(AdminSessionContext);
     const [candidates, setCandidates] = useState([]);
     const [candidateSearch, setCandidateSearch] = useState("");
-    const [isSavingCandidate, setIsSavingCandidate] = useState(false);
     const [voteRatio, setVoteRatio] = useState(null);
     const [weightError, setWeightError] = useState("");
     const weightRequest = useRef(0);
-    const photoInputRef = useRef(null);
-    const galleryInputRef = useRef(null);
-    const [formData, setFormData] = useState({
-        no: "",
-        name: "",
-        gender: "Male",
-        age: "",
-        major: "",
-        talent: "",
-        bio: "",
-        photo: "",
-    });
     const [titles, setTitles] = useState([]);
     const [isTitleDialogOpen, setIsTitleDialogOpen] = useState(false);
     const [newTitle, setNewTitle] = useState({ name: "", gender: "Male" });
-    const [editingId, setEditingId] = useState(null);
-    const candidateDialog = useRef(null);
-    const [isCandidateModalOpen, setIsCandidateModalOpen] = useState(false);
+    const [candidateEditor, setCandidateEditor] = useState(() => readCandidateDraft(email));
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
-    const [candidateFormError, setCandidateFormError] = useState("");
     const [successMessage, setSuccessMessage] = useState("");
-    const [selectedFileName, setSelectedFileName] = useState("");
-    const [galleryImages, setGalleryImages] = useState([]);
     const [teacherTokenHistory, setTeacherTokenHistory] = useState([]);
     const teacherTokenRequest = useRef(0);
     const [backendVoteTotals, setBackendVoteTotals] = useState({ student: 0, teacher: 0, total: 0 });
@@ -83,14 +52,7 @@ function Dashboard() {
     const { schedule: votingSchedule, scheduleError, refreshSchedule, updateSchedule } = useVotingSchedule();
     const deadlineInput = deadlineDraft ?? formatLocalDeadline(votingSchedule?.deadline);
     const { countdown: timerCountdown, isVotingClosed } = useVotingCountdown(votingSchedule);
-    const [activePanel, setActivePanel] = useState("overview");
-
-    useEffect(() => {
-        if (!isCandidateModalOpen) return;
-        const dialog = candidateDialog.current;
-        dialog.showModal();
-        return () => dialog.close();
-    }, [isCandidateModalOpen]);
+    const [activePanel, setActivePanel] = useState(() => candidateEditor ? "candidates" : "overview");
 
     const loadCandidates = async () => {
         try {
@@ -127,6 +89,7 @@ function Dashboard() {
     }
 
     useEffect(() => {
+        clearCandidateDraft();
         loadCandidates();
         loadTitles();
         loadVoteSummary();
@@ -261,12 +224,6 @@ function Dashboard() {
         return `/api/${normalizedPath}`;
     };
 
-    const handleChange = (event) => {
-        const { name, value } = event.target;
-        setCandidateFormError("");
-        setFormData((previous) => ({ ...previous, [name]: value }));
-    };
-
     const handleAddTitle = async () => {
         const titleName = newTitle.name.trim();
 
@@ -372,104 +329,6 @@ function Dashboard() {
         }
     };
 
-    const handlePhotoChange = (event) => {
-        const file = event.target.files?.[0];
-
-        if (!file) {
-            return;
-        }
-
-        const photo = candidatePhotoBlob(file);
-        if (!photo) {
-            setCandidateFormError(PHOTO_TYPE_ERROR);
-            event.target.value = "";
-            return;
-        }
-
-        setSelectedFileName(file.name);
-
-        const reader = new FileReader();
-        reader.onload = () => {
-            setCandidateFormError("");
-            setFormData((previous) => ({ ...previous, photo: reader.result }));
-        };
-        reader.onerror = () => {
-            setCandidateFormError("Failed to read the selected photo file.");
-        };
-        reader.readAsDataURL(photo);
-    };
-
-    const handleRemoveMainPhoto = () => {
-        setSelectedFileName("");
-        setFormData((previous) => ({ ...previous, photo: "" }));
-        if (photoInputRef.current) {
-            photoInputRef.current.value = "";
-        }
-    };
-
-    const handleGalleryChange = (event) => {
-        const files = Array.from(event.target.files || []);
-        if (files.length === 0) return;
-
-        const photos = files.map(candidatePhotoBlob);
-        if (photos.some(photo => !photo)) {
-            setCandidateFormError(PHOTO_TYPE_ERROR);
-            event.target.value = "";
-            return;
-        }
-
-        Promise.all(photos.map((photo) => new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(reader.result);
-            reader.onerror = reject;
-            reader.readAsDataURL(photo);
-        }))).then((newImages) => {
-            setCandidateFormError("");
-            setGalleryImages((prev) => [...prev, ...newImages]);
-        }).catch(() => setCandidateFormError("Failed to read gallery images."));
-    };
-
-    const handleRemoveGalleryImage = (indexToRemove) => {
-        setGalleryImages((previous) => {
-            const next = previous.filter((_, idx) => idx !== indexToRemove);
-            if (next.length === 0 && galleryInputRef.current) {
-                galleryInputRef.current.value = "";
-            }
-            return next;
-        });
-    };
-
-    const handleClearAllGallery = () => {
-        setGalleryImages([]);
-        if (galleryInputRef.current) {
-            galleryInputRef.current.value = "";
-        }
-    };
-
-    const resetForm = () => {
-        setGalleryImages([]);
-        setFormData({
-            no: "",
-            name: "",
-            gender: "Male",
-            age: "",
-            major: "",
-            talent: "",
-            bio: "",
-            photo: "",
-        });
-        setSelectedFileName("");
-        setEditingId(null);
-        setIsCandidateModalOpen(false);
-        setCandidateFormError("");
-        if (photoInputRef.current) {
-            photoInputRef.current.value = "";
-        }
-        if (galleryInputRef.current) {
-            galleryInputRef.current.value = "";
-        }
-    };
-
     const loadTeacherTokens = async () => {
         const requestId = ++teacherTokenRequest.current;
         try {
@@ -488,146 +347,17 @@ function Dashboard() {
         loadTeacherTokens();
     };
 
-    const handleSubmit = async (event) => {
-        event.preventDefault();
-
-        const candidateName = formData.name.trim();
-        const candidateNo = Number(formData.no) || 0;
-
-        if (!candidateName) {
-            setCandidateFormError("Candidate name is required.");
-            return;
-        }
-
-        if (candidateNo < 1) {
-            setCandidateFormError("Please enter a candidate number.");
-            return;
-        }
-
-        const duplicateNumber = candidates.some((candidate) =>
-            candidate.id !== editingId
-            && Number(candidate.no) === candidateNo
-            && String(candidate.gender).toLowerCase() === formData.gender.toLowerCase()
-        );
-        if (duplicateNumber) {
-            setCandidateFormError(`Candidate number ${candidateNo} already exists for ${formData.gender} candidates.`);
-            return;
-        }
-
-        const categoriesForGender = titles
-            .filter((title) => title.gender === formData.gender)
-            .map((title) => title.name);
-
-        if (categoriesForGender.length === 0) {
-            setCandidateFormError(`Please add at least one ${formData.gender.toLowerCase()} title first.`);
-            return;
-        }
-
-        if (isSavingCandidate) return;
-        setIsSavingCandidate(true);
-        let candidateSaved = false;
-        try {
-            const candidateToEdit = editingId !== null
-                ? candidates.find((candidate) => candidate.id === editingId)
-                : null;
-
-            const payload = {
-                no: candidateNo,
-                name: candidateName,
-                gender: formData.gender,
-                categories: candidateToEdit?.gender === formData.gender && candidateToEdit.titles?.length
-                    ? candidateToEdit.titles : categoriesForGender,
-                age: Number(formData.age) || 0,
-                major: formData.major.trim(),
-                talent: formData.talent.trim(),
-                bio: formData.bio.trim(),
-                photo: formData.photo.trim(),
-                votes: candidateToEdit ? Number(candidateToEdit.votes || 0) : 0,
-            };
-
-            const requestOptions = {
-                method: editingId !== null ? "PUT" : "POST",
-                headers: { "Content-Type": "application/json" },
-                credentials: "include",
-                body: JSON.stringify(payload),
-            };
-
-            const endpoint = editingId !== null ? `${API_URL}/${editingId}` : API_URL;
-            const response = await apiFetch(endpoint, requestOptions);
-            const responseText = await response.text();
-
-            if (!response.ok) {
-                const action = editingId !== null ? "update" : "add";
-                let serverMessage = responseText;
-                try {
-                    const errorBody = JSON.parse(responseText);
-                    serverMessage = errorBody.message || errorBody.error || responseText;
-                } catch {
-                    // The backend may return a plain-text validation message.
-                }
-                const message = serverMessage || `Unable to ${action} candidate (HTTP ${response.status}).`;
-                throw new Error(message);
-            }
-            candidateSaved = true;
-
-            if (galleryImages.length > 0) {
-                const savedPayload = responseText ? JSON.parse(responseText) : null;
-                const savedCandidateId = editingId !== null
-                    ? editingId
-                    : (Array.isArray(savedPayload) ? savedPayload[0]?.id : savedPayload?.id);
-                if (savedCandidateId) {
-                    const galleryResponses = await Promise.all(galleryImages.map((image) => apiFetch(`${API_URL}/${savedCandidateId}/images`, {
-                        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ image }),
-                    })));
-                    const failedGalleryResponse = galleryResponses.find((galleryResponse) => !galleryResponse.ok);
-                    if (failedGalleryResponse) {
-                        const galleryError = await failedGalleryResponse.text();
-                        throw new Error(galleryError || `Unable to add gallery image (HTTP ${failedGalleryResponse.status}).`);
-                    }
-                }
-            }
-
-            const successText = editingId !== null ? "Candidate updated successfully." : "Candidate uploaded successfully.";
-            setCandidateFormError("");
-            setError("");
-            await loadCandidates();
-            resetForm();
-            setSuccessMessage(successText);
-        } catch (submitError) {
-            console.error("Candidate save failed:", submitError);
-            setCandidateFormError(submitError.message || "Something went wrong while saving the candidate.");
-        } finally {
-            if (candidateSaved) announceBallotCatalogUpdate();
-            setIsSavingCandidate(false);
-        }
-    };
-
-    const handleEdit = (candidate) => {
-        setEditingId(candidate.id);
-        setFormData({
-            no: String(candidate.no ?? ""),
-            name: candidate.name,
-            gender: candidate.gender || "Male",
-            age: String(candidate.age ?? ""),
-            major: candidate.major || "",
-            talent: candidate.talent || "",
-            bio: candidate.bio || "",
-            photo: candidate.photo || "",
-        });
-        setSelectedFileName("");
-        setGalleryImages([]);
-        setIsCandidateModalOpen(true);
-        setCandidateFormError("");
+    function openCandidateEditor(candidate = null) {
         setError("");
-    };
+        setCandidateEditor({ candidate });
+    }
 
-    const handleOpenAddCandidate = () => {
-        resetForm();
-        setIsCandidateModalOpen(true);
-        setCandidateFormError("");
-        setError("");
-    };
+    function candidateSaved(message) {
+        setCandidateEditor(null);
+        setSuccessMessage(message);
+        announceBallotCatalogUpdate();
+        loadCandidates();
+    }
 
     const handleDelete = async (candidateId) => {
         const candidate = candidates.find((item) => item.id === candidateId);
@@ -650,9 +380,6 @@ function Dashboard() {
             }
             announceBallotCatalogUpdate();
 
-            if (editingId === candidateId) {
-                resetForm();
-            }
 
             await loadCandidates();
             await loadVoteSummary();
@@ -694,6 +421,7 @@ function Dashboard() {
         ["overview", "Overview"],
         ["appearance", "Appearance"],
         ["welcome", "Welcome page"],
+        ["homeGallery", "Home gallery"],
         ["candidates", "Candidates"],
         ["titles", "Election titles"],
         ["schedule", "Voting schedule"],
@@ -740,7 +468,7 @@ function Dashboard() {
                             <span className="election-status" data-open={Boolean(votingSchedule && !isVotingClosed)}>
                                 {votingSchedule ? (isVotingClosed ? "Voting closed" : "Voting open") : "Schedule unavailable"}
                             </span>
-                            {activePanel !== "appearance" && activePanel !== "welcome" && (
+                            {activePanel !== "appearance" && activePanel !== "welcome" && activePanel !== "homeGallery" && (
                                 <button type="button" className="secondary-button" onClick={refreshDashboard} disabled={isRefreshing}>
                                     {isRefreshing ? "Refreshing…" : "Refresh"}
                                 </button>
@@ -752,6 +480,7 @@ function Dashboard() {
                         <BallotAppearance status={<VotingStatus closed={isVotingClosed} countdown={timerCountdown} schedule={votingSchedule} />} />
                     )}
                     {activePanel === "welcome" && <WelcomeEditor />}
+                    {activePanel === "homeGallery" && <HomeGalleryEditor />}
 
                     {activePanel === "overview" && <>
                     <div className="dashboard-overview-grid">
@@ -853,7 +582,6 @@ function Dashboard() {
                             onClick={() => handleSaveDeadline()}
                             disabled={isSavingSchedule || !deadlineInput}
                         >
-                            <i className="fa-solid fa-clock" aria-hidden="true" />
                             {isSavingSchedule ? "Saving..." : "Save Deadline"}
                         </button>
 
@@ -864,13 +592,11 @@ function Dashboard() {
                             disabled={isSavingSchedule || !votingSchedule || isVotingClosed}
                             title="Immediately close both ballots"
                         >
-                            <i className="fa-solid fa-lock" aria-hidden="true" />
                             Close Voting Now
                         </button>
 
                         {votingSchedule && isVotingClosed && (
                             <button type="button" className="secondary-button" onClick={handleOpenVoting} disabled={isSavingSchedule}>
-                                <i className="fa-solid fa-unlock" aria-hidden="true" />
                                 Open Voting
                             </button>
                         )}
@@ -901,187 +627,17 @@ function Dashboard() {
                     <label>Search candidates<input type="search" value={candidateSearch}
                         placeholder="Name, number or major"
                         onChange={event => setCandidateSearch(event.target.value)} /></label>
-                    <button type="button" className="primary-button" onClick={handleOpenAddCandidate}>+ Add candidate</button>
+                    <button type="button" className="primary-button" onClick={() => openCandidateEditor()}>+ Add candidate</button>
                 </div>
 
-                {isCandidateModalOpen && (
-                    <dialog ref={candidateDialog} className="candidate-modal-dialog"
-                        aria-labelledby="candidate-modal-title"
-                        onCancel={event => { event.preventDefault(); if (!isSavingCandidate) resetForm(); }}
-                        onClick={event => {
-                            if (isSavingCandidate || event.target !== event.currentTarget) return;
-                            const rect = event.currentTarget.getBoundingClientRect();
-                            if (event.clientX < rect.left || event.clientX > rect.right ||
-                                event.clientY < rect.top || event.clientY > rect.bottom) resetForm();
-                        }}>
-                            <div className="candidate-modal-header">
-                                <h2 id="candidate-modal-title">{editingId !== null ? "Edit Candidate" : "Add Candidate"}</h2>
-                                <button type="button" className="candidate-modal-close" disabled={isSavingCandidate} onClick={resetForm} aria-label="Close modal">
-                                    ×
-                                </button>
-                            </div>
-
-                            <form className="candidate-form-modal" onSubmit={handleSubmit}>
-                                {titles.length === 0 && editingId === null && (
-                                    <div className="candidate-title-reminder" role="alert">
-                                        <div>
-                                            <strong>Add a title first</strong>
-                                            <span>Candidates must belong to at least one election title before they can be added.</span>
-                                        </div>
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setActivePanel("titles");
-                                                setIsTitleDialogOpen(true);
-                                                setIsCandidateModalOpen(false);
-                                                setError("");
-                                            }}
-                                        >
-                                            Add title
-                                        </button>
-                                    </div>
-                                )}
-
-                                <div className="form-grid">
-                                    <label>
-                                        No.
-                                        <input type="number" name="no" value={formData.no} onChange={handleChange} placeholder="1" min="1" />
-                                    </label>
-
-                                    <label>
-                                        Name
-                                        <input type="text" name="name" value={formData.name} onChange={handleChange} placeholder="Enter candidate name" required />
-                                    </label>
-
-                                    <label>
-                                        Gender
-                                        <select name="gender" value={formData.gender} onChange={handleChange}>
-                                            <option value="Male">Male</option>
-                                            <option value="Female">Female</option>
-                                        </select>
-                                    </label>
-
-                                    <label>
-                                        Age
-                                        <input type="number" name="age" value={formData.age} onChange={handleChange} placeholder="Enter Age" min="18" max="30" required />
-                                    </label>
-
-                                    <label>
-                                        Major
-                                        <input type="text" name="major" value={formData.major} onChange={handleChange} placeholder="Enter Major" required />
-                                    </label>
-
-                                    <label>
-                                        Talent
-                                        <input type="text" name="talent" value={formData.talent} onChange={handleChange} placeholder="Enter Talent" required />
-                                    </label>
-                                </div>
-
-                                <label>
-                                    Bio
-                                    <textarea name="bio" value={formData.bio} onChange={handleChange} placeholder="Bio..." rows="3" />
-                                </label>
-
-                                <label className="photo-upload">
-                                    <span className="photo-upload-title">Candidate photo</span>
-                                    <span className="photo-upload-box">
-                                        <span className="upload-icon">⇪</span>
-                                        <span>{selectedFileName || (formData.photo ? "Change photo" : "Upload candidate photo")}</span>
-                                    </span>
-                                    <input
-                                        ref={photoInputRef}
-                                        type="file"
-                                        accept={PHOTO_ACCEPT}
-                                        onChange={handlePhotoChange}
-                                        className="photo-input"
-                                    />
-                                </label>
-
-                                <label className="photo-upload">
-                                    <span className="photo-upload-title">Gallery photos (optional)</span>
-                                    <span className="photo-upload-box">
-                                        <span className="upload-icon">▧</span>
-                                        <span>{galleryImages.length ? `${galleryImages.length} gallery photo(s) selected` : "Add more candidate photos"}</span>
-                                    </span>
-                                    <input
-                                        ref={galleryInputRef}
-                                        type="file"
-                                        accept={PHOTO_ACCEPT}
-                                        multiple
-                                        onChange={handleGalleryChange}
-                                        className="photo-input"
-                                    />
-                                </label>
-
-                                {formData.photo && (
-                                    <div className="photo-preview-wrap">
-                                        <div className="photo-preview-header">
-                                            <span className="photo-preview-label">Main Photo Preview</span>
-                                            <button
-                                                type="button"
-                                                className="photo-cancel-button"
-                                                onClick={handleRemoveMainPhoto}
-                                                title="Remove main photo"
-                                            >
-                                                <i className="fa-solid fa-trash-can" aria-hidden="true" /> Remove photo
-                                            </button>
-                                        </div>
-                                        <img src={resolveImageUrl(formData.photo)} alt="Selected candidate preview" className="candidate-photo preview-photo" />
-                                    </div>
-                                )}
-
-                                {galleryImages.length > 0 && (
-                                    <div className="gallery-staging-wrap">
-                                        <div className="photo-preview-header">
-                                            <span className="photo-preview-label">Selected Gallery Photos ({galleryImages.length})</span>
-                                            <button
-                                                type="button"
-                                                className="photo-cancel-button"
-                                                onClick={handleClearAllGallery}
-                                                title="Remove all gallery photos"
-                                            >
-                                                <i className="fa-solid fa-trash-can" aria-hidden="true" /> Clear all
-                                            </button>
-                                        </div>
-                                        <div className="gallery-staging-grid">
-                                            {galleryImages.map((imageSrc, index) => (
-                                                <div key={index} className="gallery-staging-item">
-                                                    <img src={imageSrc} alt={`Gallery selection ${index + 1}`} className="gallery-staging-thumb" />
-                                                    <button
-                                                        type="button"
-                                                        className="gallery-staging-remove"
-                                                        onClick={() => handleRemoveGalleryImage(index)}
-                                                        title="Remove this photo"
-                                                        aria-label={`Remove photo ${index + 1}`}
-                                                    >
-                                                        ×
-                                                    </button>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </div>
-                                )}
-
-                                <div className="form-actions">
-                                    <button type="submit" className="primary-button" disabled={isSavingCandidate || (titles.length === 0 && editingId === null)}>
-                                        {editingId !== null ? "Save Changes" : "Add Candidate"}
-                                    </button>
-
-                                    <button type="button" className="secondary-button" disabled={isSavingCandidate} onClick={resetForm}>
-                                        Cancel
-                                    </button>
-                                </div>
-
-                                {candidateFormError && (
-                                    <div className="candidate-form-error" role="alert">
-                                        <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
-                                        <span>{candidateFormError}</span>
-                                        <button type="button" onClick={() => setCandidateFormError("")} aria-label="Dismiss candidate form error">×</button>
-                                    </div>
-                                )}
-
-                            </form>
-                    </dialog>
+                {candidateEditor && (
+                    <CandidateEditor candidate={candidateEditor.candidate} draft={candidateEditor.draft} candidates={candidates} titles={titles}
+                        onClose={() => setCandidateEditor(null)} onSaved={candidateSaved}
+                        onCreateTitle={() => {
+                            setCandidateEditor(null);
+                            setActivePanel("titles");
+                            setIsTitleDialogOpen(true);
+                        }} />
                 )}
 
                 <div className="sections-panel">
@@ -1106,10 +662,7 @@ function Dashboard() {
                                         <div className="section-list">
                                             {sectionCandidates.map((candidate, idx) => (
                                                 <article className="candidate-card dashboard-candidate-card" key={candidate.id}>
-                                                    <div className="candidate-image-box">
-                                                        <CandidateGallery candidate={candidate} resolveImageUrl={resolveImageUrl} className="candidate-image" />
-                                                        <span className="candidate-number-badge">No. {candidate.no || (idx + 1)}</span>
-                                                    </div>
+                                                    <CandidateGallery candidate={candidate} resolveImageUrl={resolveImageUrl} className="candidate-image-box" />
 
                                                     <h2 className="candidate-name">{candidate.name}</h2>
 
@@ -1125,11 +678,11 @@ function Dashboard() {
                                                     )}
 
                                                     <div className="candidate-actions">
-                                                        <button type="button" className="edit-button" onClick={() => handleEdit(candidate)}>
-                                                            <i className="fa-solid fa-pen-to-square" aria-hidden="true" /> Edit
+                                                        <button type="button" className="edit-button" onClick={() => openCandidateEditor(candidate)}>
+                                                            Edit
                                                         </button>
                                                         <button type="button" className="delete-button" onClick={() => handleDelete(candidate.id)}>
-                                                            <i className="fa-solid fa-trash-can" aria-hidden="true" /> Delete
+                                                            Delete
                                                         </button>
                                                     </div>
                                                 </article>
@@ -1164,14 +717,12 @@ function Dashboard() {
                 <div className="dashboard-bottom-notifications" aria-live="polite">
                     {error && (
                         <div className="dashboard-notice error" role="alert">
-                            <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
                             <span>{error}</span>
                             <button type="button" onClick={() => setError("")} aria-label="Dismiss error">×</button>
                         </div>
                     )}
                     {successMessage && (
                         <div className="dashboard-notice success" role="status">
-                            <i className="fa-solid fa-circle-check" aria-hidden="true" />
                             <span>{successMessage}</span>
                             <button type="button" onClick={() => setSuccessMessage("")} aria-label="Dismiss success message">×</button>
                         </div>

@@ -1,13 +1,17 @@
 package com.voting.Gp3.controller;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +21,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -30,7 +35,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.voting.Gp3.Candidate;
 import com.voting.Gp3.Title;
@@ -41,6 +48,7 @@ import com.voting.Gp3.repository.CandidateRepository;
 import com.voting.Gp3.repository.TitleCandidateRepository;
 import com.voting.Gp3.repository.TitleRepository;
 import com.voting.Gp3.service.ImageStorageService;
+import com.voting.Gp3.service.ImageStorageService.InvalidImageException;
 import com.voting.Gp3.service.TitleTableService;
 
 @RestController
@@ -136,6 +144,99 @@ public class CandidateController {
         return savedImage == null ? imageValue : savedImage;
     }
 
+    private String resolvePhoto(Candidate candidate, CandidateUploads uploads) {
+        return uploads != null && uploads.photo() != null
+                ? writeUploadedImage(uploads.photo()) : saveCandidateImageIfNeeded(candidate.getPhoto());
+    }
+
+    private String writeUploadedImage(MultipartFile file) {
+        try {
+            String path = imageStorageService.storeRasterImage(file);
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status != STATUS_COMMITTED) imageStorageService.deleteUnusedImage(path);
+                }
+            });
+            return path;
+        } catch (IOException error) {
+            throw new UncheckedIOException("Could not save the uploaded photo.", error);
+        }
+    }
+
+    private void applyGalleryEdit(Candidate candidate, CandidateUploads uploads) {
+        if (uploads == null || uploads.gallery() == null) return;
+
+        List<CandidateImage> existing = candidateImageRepository.findAllByCandidateOrderByDisplayOrderAscIdAsc(candidate);
+        if (!existing.stream().map(CandidateImage::getImagePath).toList().equals(uploads.gallery().original())) {
+            throw new GalleryChangedException();
+        }
+
+        Map<String, Deque<CandidateImage>> remaining = new LinkedHashMap<>();
+        for (CandidateImage image : existing) {
+            remaining.computeIfAbsent(image.getImagePath(), path -> new ArrayDeque<>()).add(image);
+        }
+        int fileIndex = 0;
+        List<String> order = uploads.gallery().order();
+        for (int position = 0; position < order.size(); position++) {
+            String path = order.get(position);
+            CandidateImage image;
+            if (path == null) {
+                image = new CandidateImage();
+                image.setCandidate(candidate);
+                image.setImagePath(writeUploadedImage(uploads.files().get(fileIndex++)));
+            } else {
+                Deque<CandidateImage> matches = remaining.get(path);
+                image = matches == null ? null : matches.pollFirst();
+                if (image == null) throw new InvalidImageException("A selected photo is missing from the candidate’s gallery.");
+            }
+            image.setDisplayOrder(position);
+            candidateImageRepository.save(image);
+        }
+        for (Deque<CandidateImage> removed : remaining.values()) {
+            for (CandidateImage image : removed) {
+                candidateImageRepository.delete(image);
+                removeImageAfterCommit(image.getImagePath());
+            }
+        }
+    }
+
+    private void removeImageAfterCommit(String path) {
+        if (path == null || !path.startsWith("candidates_images/")) return;
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                if (!candidateRepository.existsByPhoto(path) && !candidateImageRepository.existsByImagePath(path)) {
+                    imageStorageService.deleteUnusedImage(path);
+                }
+            }
+        });
+    }
+
+    public record GalleryEdit(List<String> original, List<String> order) {}
+
+    private record CandidateUploads(MultipartFile photo, GalleryEdit gallery, List<MultipartFile> files) {
+        private CandidateUploads {
+            files = files == null ? List.of() : files;
+            long newPhotoCount = 0;
+            if (gallery != null) {
+                if (gallery.original() == null || gallery.order() == null) {
+                    throw new InvalidImageException("The gallery order is missing.");
+                }
+                newPhotoCount = gallery.order().stream().filter(Objects::isNull).count();
+            }
+            if (newPhotoCount != files.size()) throw new InvalidImageException("The gallery files do not match the photo order.");
+        }
+    }
+
+    private static class GalleryChangedException extends RuntimeException {}
+
+    @ExceptionHandler(GalleryChangedException.class)
+    public ResponseEntity<String> galleryChanged() {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body("This gallery changed while you were editing. Reopen the candidate to load the latest photos.");
+    }
+
     @ExceptionHandler(ImageStorageService.InvalidImageException.class)
     public ResponseEntity<String> invalidCandidateImage(ImageStorageService.InvalidImageException error) {
         return ResponseEntity.badRequest().body(error.getMessage());
@@ -227,26 +328,30 @@ public class CandidateController {
     @PostMapping("/candidates/{id}/images")
     @Transactional
     public ResponseEntity<?> addCandidateImage(@PathVariable Long id, @RequestBody Map<String, String> payload) {
-        Candidate candidate = candidateRepository.findById(id).orElse(null);
+        Candidate candidate = candidateRepository.findByIdForUpdate(id).orElse(null);
         String image = payload == null ? null : payload.get("image");
         if (candidate == null) return ResponseEntity.notFound().build();
         if (image == null || image.isBlank()) return ResponseEntity.badRequest().body("An image is required.");
         CandidateImage record = new CandidateImage();
         record.setCandidate(candidate);
         record.setImagePath(saveCandidateImageIfNeeded(image));
-        record.setDisplayOrder(candidateImageRepository.findAllByCandidateOrderByDisplayOrderAscIdAsc(candidate).size());
+        var gallery = candidateImageRepository.findAllByCandidateOrderByDisplayOrderAscIdAsc(candidate);
+        record.setDisplayOrder(gallery.isEmpty() ? 0 : gallery.getLast().getDisplayOrder() + 1);
         return ResponseEntity.status(HttpStatus.CREATED).body(candidateImageRepository.save(record).getImagePath());
     }
 
     @DeleteMapping("/candidates/{candidateId}/images/{imageId}")
     @Transactional
     public ResponseEntity<?> deleteCandidateImage(@PathVariable Long candidateId, @PathVariable Long imageId) {
+        if (candidateRepository.findByIdForUpdate(candidateId).isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
         CandidateImage record = candidateImageRepository.findById(imageId).orElse(null);
         if (record == null || record.getCandidate().getId() == null || !record.getCandidate().getId().equals(candidateId)) {
             return ResponseEntity.notFound().build();
         }
-        imageStorageService.deleteImage(record.getImagePath());
         candidateImageRepository.delete(record);
+        removeImageAfterCommit(record.getImagePath());
         return ResponseEntity.noContent().build();
     }
 
@@ -271,9 +376,22 @@ public class CandidateController {
             .body(new org.springframework.core.io.FileSystemResource(image.path()));
     }
 
-    @PostMapping("/candidates")
+    @PostMapping(value = "/candidates", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public ResponseEntity<?> createCandidateWithPhotos(@RequestPart("candidate") Candidate candidate,
+            @RequestPart(value = "photo", required = false) MultipartFile photo,
+            @RequestPart(value = "gallery", required = false) GalleryEdit gallery,
+            @RequestPart(value = "galleryFiles", required = false) List<MultipartFile> files) {
+        return createCandidate(candidate, new CandidateUploads(photo, gallery, files));
+    }
+
+    @PostMapping(value = "/candidates", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ResponseEntity<?> createCandidate(@RequestBody Candidate candidate) {
+        return createCandidate(candidate, null);
+    }
+
+    private ResponseEntity<?> createCandidate(Candidate candidate, CandidateUploads uploads) {
         if (candidate.getName() == null || candidate.getName().isBlank()) {
             return ResponseEntity.badRequest().body("Candidate name is required.");
         }
@@ -298,13 +416,13 @@ public class CandidateController {
         }
 
         if (titleTableService != null) {
-            return createPhysicalTableCandidate(candidate, categories);
+            return createPhysicalTableCandidate(candidate, categories, uploads);
         }
         if (titleRepository != null) {
-            return createLinkedCandidate(candidate, categories);
+            return createLinkedCandidate(candidate, categories, uploads);
         }
 
-        String storedPhoto = saveCandidateImageIfNeeded(candidate.getPhoto());
+        String storedPhoto = resolvePhoto(candidate, uploads);
 
         List<Candidate> savedCandidates = new ArrayList<>();
         for (String category : categories) {
@@ -326,7 +444,7 @@ public class CandidateController {
         return ResponseEntity.status(HttpStatus.CREATED).body(savedCandidates);
     }
 
-    private ResponseEntity<?> createPhysicalTableCandidate(Candidate candidate, List<String> categories) {
+    private ResponseEntity<?> createPhysicalTableCandidate(Candidate candidate, List<String> categories, CandidateUploads uploads) {
         List<Title> selectedTitles = new ArrayList<>();
         Set<String> seenCategories = new HashSet<>();
         for (String categoryName : categories) {
@@ -347,12 +465,12 @@ public class CandidateController {
         }
 
         // Provision the tables before the write begins so MySQL can see them in its transaction snapshot.
-        if (candidateCreationTransaction == null) return savePhysicalTableCandidate(candidate, selectedTitles);
-        return candidateCreationTransaction.execute(status -> savePhysicalTableCandidate(candidate, selectedTitles));
+        if (candidateCreationTransaction == null) return savePhysicalTableCandidate(candidate, selectedTitles, uploads);
+        return candidateCreationTransaction.execute(status -> savePhysicalTableCandidate(candidate, selectedTitles, uploads));
     }
 
-    private ResponseEntity<?> savePhysicalTableCandidate(Candidate candidate, List<Title> selectedTitles) {
-        String storedPhoto = saveCandidateImageIfNeeded(candidate.getPhoto());
+    private ResponseEntity<?> savePhysicalTableCandidate(Candidate candidate, List<Title> selectedTitles, CandidateUploads uploads) {
+        String storedPhoto = resolvePhoto(candidate, uploads);
         Candidate newCandidate = new Candidate();
         newCandidate.setNo(candidate.getNo());
         newCandidate.setName(candidate.getName());
@@ -363,6 +481,7 @@ public class CandidateController {
         newCandidate.setBio(candidate.getBio());
         newCandidate.setPhoto(storedPhoto);
         Candidate savedCandidate = candidateRepository.save(newCandidate);
+        applyGalleryEdit(savedCandidate, uploads);
         for (Title title : selectedTitles) {
             Title savedTitle = title.getId() == null ? titleRepository.save(title) : title;
             titleTableService.addCandidate(savedTitle, savedCandidate);
@@ -391,8 +510,8 @@ public class CandidateController {
         return response;
     }
 
-    private ResponseEntity<?> createLinkedCandidate(Candidate candidate, List<String> categories) {
-        String storedPhoto = saveCandidateImageIfNeeded(candidate.getPhoto());
+    private ResponseEntity<?> createLinkedCandidate(Candidate candidate, List<String> categories, CandidateUploads uploads) {
+        String storedPhoto = resolvePhoto(candidate, uploads);
         Candidate savedCandidate = new Candidate();
         savedCandidate.setNo(candidate.getNo());
         savedCandidate.setName(candidate.getName());
@@ -403,6 +522,7 @@ public class CandidateController {
         savedCandidate.setBio(candidate.getBio());
         savedCandidate.setPhoto(storedPhoto);
         savedCandidate = candidateRepository.save(savedCandidate);
+        applyGalleryEdit(savedCandidate, uploads);
 
         List<Candidate> response = new ArrayList<>();
         for (String category : categories) {
@@ -425,9 +545,22 @@ public class CandidateController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    @PutMapping("/candidates/{id}")
-    @Transactional
+    @PutMapping(value = "/candidates/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public ResponseEntity<?> updateCandidateWithPhotos(@PathVariable Long id, @RequestPart("candidate") Candidate candidate,
+            @RequestPart(value = "photo", required = false) MultipartFile photo,
+            @RequestPart(value = "gallery", required = false) GalleryEdit gallery,
+            @RequestPart(value = "galleryFiles", required = false) List<MultipartFile> files) {
+        return updateCandidate(id, candidate, new CandidateUploads(photo, gallery, files));
+    }
+
+    @PutMapping(value = "/candidates/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ResponseEntity<?> updateCandidate(@PathVariable Long id, @RequestBody Candidate candidate) {
+        return updateCandidate(id, candidate, null);
+    }
+
+    private ResponseEntity<?> updateCandidate(Long id, Candidate candidate, CandidateUploads uploads) {
         if (titleRepository != null && (candidate.getNo() == null || candidate.getNo() < 1)) {
             return ResponseEntity.badRequest().body("Candidate number must be a positive number.");
         }
@@ -440,10 +573,10 @@ public class CandidateController {
             );
         }
         if (titleTableService != null) {
-            return updatePhysicalTableCandidate(id, candidate);
+            return updatePhysicalTableCandidate(id, candidate, uploads);
         }
         if (titleRepository != null) {
-            return updateLinkedCandidate(id, candidate);
+            return updateLinkedCandidate(id, candidate, uploads);
         }
         return candidateRepository.findById(id)
             .map(existingCandidate -> {
@@ -484,10 +617,10 @@ public class CandidateController {
             .orElse(ResponseEntity.notFound().build());
     }
 
-    private ResponseEntity<?> updatePhysicalTableCandidate(Long id, Candidate candidate) {
-        return candidateRepository.findById(id).map(existing -> {
+    private ResponseEntity<?> updatePhysicalTableCandidate(Long id, Candidate candidate, CandidateUploads uploads) {
+        return candidateRepository.findByIdForUpdate(id).map(existing -> {
             String oldPhoto = existing.getPhoto();
-            String storedPhoto = saveCandidateImageIfNeeded(candidate.getPhoto());
+            String storedPhoto = resolvePhoto(candidate, uploads);
             if (candidate.getNo() != null && candidate.getNo() > 0) {
                 existing.setNo(candidate.getNo());
             }
@@ -497,8 +630,9 @@ public class CandidateController {
             existing.setMajor(candidate.getMajor());
             existing.setTalent(candidate.getTalent());
             existing.setBio(candidate.getBio());
-            if (candidate.getPhoto() != null) existing.setPhoto(storedPhoto);
+            if (candidate.getPhoto() != null || storedPhoto != null) existing.setPhoto(storedPhoto);
             candidateRepository.save(existing);
+            applyGalleryEdit(existing, uploads);
 
             List<String> requestedCategories = normalizeCategories(candidate.getCategories());
             if (requestedCategories.isEmpty()) {
@@ -516,23 +650,16 @@ public class CandidateController {
                 }
             }
 
-            if (oldPhoto != null && !oldPhoto.equals(existing.getPhoto()) && oldPhoto.contains("candidates_images/")) {
-                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                    @Override
-                    public void afterCommit() {
-                        imageStorageService.deleteImage(oldPhoto);
-                    }
-                });
-            }
+            if (!Objects.equals(oldPhoto, existing.getPhoto())) removeImageAfterCommit(oldPhoto);
 
             return ResponseEntity.ok(getPhysicalTableLinks(existing));
         }).orElse(ResponseEntity.notFound().build());
     }
 
-    private ResponseEntity<?> updateLinkedCandidate(Long id, Candidate candidate) {
-        return candidateRepository.findById(id).map(existing -> {
+    private ResponseEntity<?> updateLinkedCandidate(Long id, Candidate candidate, CandidateUploads uploads) {
+        return candidateRepository.findByIdForUpdate(id).map(existing -> {
             String oldPhoto = existing.getPhoto();
-            String storedPhoto = saveCandidateImageIfNeeded(candidate.getPhoto());
+            String storedPhoto = resolvePhoto(candidate, uploads);
             existing.setNo(candidate.getNo());
             existing.setName(candidate.getName());
             existing.setGender(candidate.getGender());
@@ -540,11 +667,10 @@ public class CandidateController {
             existing.setMajor(candidate.getMajor());
             existing.setTalent(candidate.getTalent());
             existing.setBio(candidate.getBio());
-            existing.setPhoto(storedPhoto != null ? storedPhoto : oldPhoto);
+            if (candidate.getPhoto() != null || storedPhoto != null) existing.setPhoto(storedPhoto);
             candidateRepository.save(existing);
-            if (storedPhoto != null && !storedPhoto.equals(oldPhoto) && oldPhoto != null && oldPhoto.contains("candidates_images/")) {
-                imageStorageService.deleteImage(oldPhoto);
-            }
+            applyGalleryEdit(existing, uploads);
+            if (!Objects.equals(oldPhoto, existing.getPhoto())) removeImageAfterCommit(oldPhoto);
             return ResponseEntity.ok(getCandidateLinks(existing));
         }).orElse(ResponseEntity.notFound().build());
     }
@@ -565,7 +691,7 @@ public class CandidateController {
     @DeleteMapping("/candidates/{id}")
     @Transactional
     public ResponseEntity<Void> deleteCandidate(@PathVariable Long id) {
-        Candidate candidate = candidateRepository.findById(id).orElse(null);
+        Candidate candidate = candidateRepository.findByIdForUpdate(id).orElse(null);
         if (candidate == null) {
             return ResponseEntity.notFound().build();
         }
@@ -576,7 +702,7 @@ public class CandidateController {
             List<CandidateImage> galleryRecords = candidateImageRepository
                 .findAllByCandidateOrderByDisplayOrderAscIdAsc(candidate);
             for (CandidateImage galleryRecord : galleryRecords) {
-                imageStorageService.deleteImage(galleryRecord.getImagePath());
+                removeImageAfterCommit(galleryRecord.getImagePath());
             }
             candidateImageRepository.deleteAll(galleryRecords);
             candidateImageRepository.flush();
@@ -593,7 +719,7 @@ public class CandidateController {
         candidateRepository.deleteById(id);
         candidateRepository.flush();
 
-        imageStorageService.deleteImage(candidatePhoto);
+        removeImageAfterCommit(candidatePhoto);
 
         return ResponseEntity.noContent().build();
     }

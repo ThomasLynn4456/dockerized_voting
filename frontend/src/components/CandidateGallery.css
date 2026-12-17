@@ -1,152 +1,266 @@
 .candidate-gallery {
+  width: 90%;
+  min-width: 0;
+  margin-inline: auto;
+  color: var(--ballot-heading);
+}
+
+.gallery-stage {
   position: relative;
+  display: block;
   width: 100%;
-  height: 100%;
+  aspect-ratio: var(--gallery-ratio, 4 / 3);
+  max-height: var(--gallery-max-height, 360px);
   overflow: hidden;
+  border: 0;
+  border-radius: var(--gallery-radius, 14px);
+  background: var(--ballot-selected-fill);
+}
+
+.gallery-stack {
+  --gallery-side: 0%;
+  isolation: isolate;
+  overflow: visible;
+  background: transparent;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+
+.gallery-stack[data-stacked="true"] { --gallery-side: 8%; }
+
+.gallery-sheet,
+.gallery-viewport {
+  position: absolute;
+  inset: 0 var(--gallery-side);
   border-radius: inherit;
-  background: #e9efeb;
+}
+
+.gallery-sheet {
+  --sheet-drag: calc(var(--gallery-drag, 0px) * .48);
+  z-index: 1;
+  overflow: hidden;
+  border: 1px solid var(--ballot-border);
+  background: var(--ballot-selected-fill);
+  transform: translateX(calc(var(--sheet-offset, 0%) + var(--sheet-drag))) rotate(var(--sheet-angle, 0deg)) scale(var(--sheet-scale, 1));
+  pointer-events: none;
+}
+
+.gallery-sheet:not([data-slot="front"]) {
+  --sheet-scale: .86;
+  filter: brightness(.82) saturate(.85);
+}
+
+.gallery-sheet[data-slot="previous"] { --sheet-offset: -14%; --sheet-angle: -2deg; }
+.gallery-sheet[data-slot="next"] { --sheet-offset: 14%; --sheet-angle: 2deg; }
+
+.gallery-sheet[data-slot="front"] {
+  --sheet-drag: var(--gallery-drag, 0px);
+  z-index: 2;
+  border-color: var(--ballot-surface);
+  box-shadow: 0 5px 14px color-mix(in srgb, var(--ballot-heading) 23%, transparent);
+}
+
+.gallery-sheet[data-slot="parked"] {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.candidate-gallery .gallery-viewport,
+.candidate-gallery .gallery-peek {
+  z-index: 3;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  touch-action: pan-y pinch-zoom;
 }
 
 .candidate-gallery .gallery-viewport {
-  display: block;
-  position: relative;
+  cursor: zoom-in;
+}
+
+.candidate-gallery .gallery-stack[data-dragging] .gallery-viewport { cursor: grabbing; }
+
+.candidate-gallery .gallery-peek {
+  position: absolute;
+  inset-block: 10%;
+  width: var(--gallery-side);
+  cursor: pointer;
+}
+
+.gallery-peek[data-slot="previous"] { inset-inline-start: 0; }
+.gallery-peek[data-slot="next"] { inset-inline-end: 0; }
+
+.gallery-stack:has(.gallery-peek[data-slot="previous"]:hover) .gallery-sheet[data-slot="previous"],
+.gallery-stack:has(.gallery-peek[data-slot="next"]:hover) .gallery-sheet[data-slot="next"] { filter: none; }
+
+.gallery-image-main,
+.gallery-placeholder,
+.gallery-loading {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  border-radius: 0;
-  color: inherit;
-  background: transparent;
-  cursor: zoom-in;
-  touch-action: pan-y;
+}
+
+.gallery-loading {
+  display: grid;
+  place-items: center;
+  color: var(--ballot-muted);
+  font: 600 var(--text-small)/var(--leading-label) var(--font-ui);
+  pointer-events: none;
 }
 
 .gallery-image-main {
-  width: 100%;
-  height: 100%;
   display: block;
+  opacity: 0;
   object-fit: cover;
   object-position: center 22%;
 }
 
-.candidate-gallery::after {
-  position: absolute;
-  z-index: 1;
-  inset: 42% 0 0;
-  background: linear-gradient(180deg, transparent, #10251f38);
-  content: "";
-  pointer-events: none;
-}
-
-.candidate-gallery[data-ready="false"]::after { content: none; }
-
-@media (prefers-reduced-motion: no-preference) {
-  .gallery-image-main { animation: gallery-photo-enter 220ms ease-out both; }
-  .gallery-expand, .candidate-gallery .gallery-arrow { transition: color 160ms, background-color 160ms, transform 160ms; }
-}
-
-@keyframes gallery-photo-enter {
-  from { opacity: .72; transform: scale(1.015); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .candidate-gallery .gallery-viewport:hover .gallery-image-main { transform: scale(1.025); transition: transform 350ms ease; }
-}
+.gallery-image-main[data-loaded="true"] { opacity: 1; }
 
 .gallery-placeholder {
-  position: relative;
-  isolation: isolate;
-  gap: 12px;
   display: grid;
-  height: 100%;
-  min-height: 100px;
-  justify-items: center;
   align-content: center;
-  color: #425750;
-  background:
-    radial-gradient(ellipse at 50% 45%, #ffffffb8 0, #ffffff00 49%),
-    linear-gradient(145deg, #e5eee8, #dce8e0);
+  justify-items: center;
+  gap: 12px;
+  color: var(--ballot-muted);
+  background: var(--ballot-selected-fill);
   font: 600 var(--text-small)/var(--leading-label) var(--font-ui);
 }
 
-.gallery-placeholder::before,
-.gallery-placeholder::after { display: block; content: ""; background: #9eb5a8; }
-.gallery-placeholder::before { width: 48px; aspect-ratio: 1; border: 5px solid #d2e0d6; border-radius: 50%; box-shadow: 0 0 0 1px #8ca596; }
-.gallery-placeholder::after { width: 104px; height: 48px; border: 5px solid #d2e0d6; border-radius: 56px 56px 20px 20px; box-shadow: 0 0 0 1px #8ca596; }
-
-.gallery-count-badge {
-  position: absolute;
-  z-index: 2;
-  top: auto;
-  bottom: 10px;
-  left: 10px;
-  padding: 5px 9px;
-  border: 1px solid #ffffff45;
-  border-radius: 999px;
-  color: #fff;
-  background: #142c25e8;
-  font: 650 var(--text-caption)/var(--leading-label) var(--font-ui);
-  pointer-events: none;
+.gallery-placeholder::before {
+  content: "";
+  width: 34px;
+  height: 28px;
+  border: 2px solid currentColor;
+  border-radius: 6px;
+  background: linear-gradient(145deg, transparent 59%, currentColor 60%) bottom / 100% 60% no-repeat;
 }
 
-.gallery-expand,
-.candidate-gallery .gallery-arrow,
-.candidate-gallery .gallery-close {
+.gallery-expand {
+  position: absolute;
+  inset: 14px 14px auto auto;
+  width: 20px;
+  height: 20px;
+  color: white;
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 2px #000);
+  pointer-events: none;
+  transition: transform var(--ui-transition);
+}
+
+.gallery-expand::before,
+.gallery-expand::after {
+  content: "";
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+}
+
+.gallery-expand::before { inset: 0 auto auto 0; border-width: 2px 0 0 2px; }
+.gallery-expand::after { inset: auto 0 0 auto; border-width: 0 2px 2px 0; }
+
+.gallery-viewport:is(:hover, :focus-visible) .gallery-expand { transform: scale(1.15); }
+.gallery-stack:has(.gallery-sheet[data-slot="front"] .gallery-placeholder) .gallery-expand { color: var(--ballot-heading); filter: none; }
+
+.candidate-gallery :is(.gallery-arrow, .gallery-close) {
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 1px solid #fff8;
-  border-radius: 10px;
-  color: #fff;
-  background: #142c25e8;
-  font: 500 1.375rem/1 system-ui, sans-serif;
+  border: 0;
+  border-radius: 8px;
+  color: var(--ballot-selection);
+  background: transparent;
+  cursor: pointer;
 }
-
-.gallery-expand { position: absolute; z-index: 2; right: 10px; bottom: 10px; pointer-events: none; border-radius: 50%; }
 
 .candidate-gallery .gallery-arrow {
   position: absolute;
-  z-index: 2;
+  z-index: 4;
   top: 50%;
   transform: translateY(-50%);
-  cursor: pointer;
-  font: 500 1.85rem/1 Arial, sans-serif;
+  border: 1px solid #ffffff80;
+  border-radius: 50%;
+  color: var(--ballot-surface);
+  background: color-mix(in srgb, var(--ballot-heading) 78%, transparent);
+  box-shadow: 0 2px 8px #0003;
+  transition: background-color var(--ui-transition);
 }
 
-.gallery-arrow.previous { left: 10px; }
-.gallery-arrow.next { right: 10px; }
+.candidate-gallery .gallery-arrow.previous { inset-inline-start: max(5px, calc(var(--gallery-side, 0%) - 13px)); }
+.candidate-gallery .gallery-arrow.next { inset-inline-end: max(5px, calc(var(--gallery-side, 0%) - 13px)); }
+.candidate-gallery .gallery-arrow:is(:hover, :active, :focus-visible) { background: var(--ballot-heading); }
 
-.candidate-gallery .gallery-viewport:is(:hover, :focus-visible) .gallery-expand,
-.candidate-gallery :is(.gallery-arrow, .gallery-close):is(:hover, :focus-visible) {
-  color: #19352b;
-  background: #f6faf7;
+.candidate-gallery .gallery-arrow::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  rotate: 45deg;
+  transition: transform var(--ui-transition);
 }
 
-.candidate-gallery :is(.gallery-viewport, .gallery-arrow, .gallery-close):focus-visible {
-  outline: 3px solid #ffdf96;
-  outline-offset: -4px;
+.gallery-arrow.previous::before { rotate: -135deg; }
+.gallery-arrow:is(:hover, :focus-visible)::before { transform: scale(1.25); }
+
+.gallery-position {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  width: 72%;
+  min-height: 40px;
+  margin-inline: auto;
+}
+
+.gallery-count-badge {
+  color: var(--ballot-body);
+  font: 650 var(--text-caption)/var(--leading-label) var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.gallery-track {
+  flex: 1;
+  min-width: 0;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ballot-border);
+}
+
+.gallery-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ballot-selection);
+  transition: width var(--ui-transition);
+}
+
+.candidate-gallery :is(.gallery-viewport, .gallery-peek, .gallery-arrow, .gallery-close):focus-visible {
+  outline: 2px solid var(--ballot-focus);
+  outline-offset: 1px;
 }
 
 .gallery-lightbox {
   position: fixed;
   inset: 0;
-  width: min(900px, calc(100% - 24px));
+  width: min(880px, calc(100% - 24px));
   max-height: calc(100dvh - 24px);
   margin: auto;
   padding: 0;
-  border: 1px solid #63766f;
+  border: 1px solid var(--ballot-border);
   border-radius: 16px;
-  color: #f5faf7;
-  background: #142a24;
-  font: 400 var(--text-body)/var(--leading-body) var(--font-ui);
+  color: var(--ballot-heading);
+  background: var(--ballot-surface);
   text-align: left;
 }
 
-.gallery-lightbox::backdrop { background: #0b1715c9; }
+.gallery-lightbox::backdrop { background: color-mix(in srgb, var(--ballot-heading) 78%, transparent); }
 .gallery-lightbox-content { padding: 12px; }
 
 .gallery-lightbox-content header {
@@ -154,35 +268,49 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-bottom: 12px;
+  padding-bottom: 8px;
 }
 
 .gallery-lightbox-content h2 { font-size: 1.125rem; overflow-wrap: anywhere; }
-.gallery-lightbox-content p { color: #c6d6cf; font-size: 0.875rem; }
-.candidate-gallery .gallery-close { flex-shrink: 0; cursor: pointer; }
+
+.candidate-gallery .gallery-close {
+  flex-shrink: 0;
+  font: 500 1.6rem/1 system-ui, sans-serif;
+}
 
 .gallery-lightbox-photo {
   position: relative;
-  height: min(70dvh, 680px);
-  border-radius: 8px;
+  height: min(67dvh, 680px);
   overflow: hidden;
-  background: #0d1b17;
-  touch-action: pan-y;
+  border-radius: 10px;
+  background: var(--ballot-heading);
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
 }
 
-.gallery-lightbox-photo .gallery-image-main { object-fit: contain; object-position: center; }
+.gallery-lightbox-photo .gallery-image-main {
+  object-fit: contain;
+  object-position: center;
+  transform: translateX(var(--gallery-drag, 0px));
+}
+.gallery-lightbox-photo .gallery-loading { color: var(--ballot-surface); }
 
 @media (max-height: 520px) {
-  .gallery-lightbox-photo { height: 60dvh; }
+  .gallery-lightbox-photo { height: 58dvh; }
 }
 
-@media (max-width: 530px) {
-  .gallery-expand, .candidate-gallery .gallery-arrow { width: 46px; height: 46px; }
-  .gallery-expand { right: 8px; bottom: 8px; }
-  .candidate-gallery .gallery-arrow { background: #142c25c7; }
-  .gallery-arrow.previous { left: 8px; }
-  .gallery-arrow.next { right: 8px; }
-  .gallery-lightbox { width: calc(100% - 16px); max-height: calc(100dvh - 16px); border-radius: 14px; }
-  .gallery-lightbox-content { padding: 10px; }
-  .gallery-lightbox-photo { height: min(66dvh, 620px); border-radius: 10px; }
+@media (prefers-reduced-motion: no-preference) {
+  .gallery-image-main { transition: opacity 360ms ease-out; }
+
+  .gallery-sheet {
+    transition: transform 460ms cubic-bezier(.2, .65, .32, 1), filter 260ms ease-out,
+      opacity 260ms ease-out, visibility 260ms;
+  }
+
+  .gallery-lightbox-photo .gallery-image-main {
+    transition: transform 460ms cubic-bezier(.2, .65, .32, 1), opacity 360ms ease-out;
+  }
+
+  .gallery-stack[data-dragging] .gallery-sheet,
+  .gallery-lightbox-photo[data-dragging] .gallery-image-main { transition: none; }
 }

@@ -4,7 +4,6 @@ import apiFetch from "../services/apiFetch";
 import { fetchCurrentStudent } from "../utils/studentSession";
 import { useVotingSchedule, useVotingCountdown } from "../utils/votingTime";
 import useBallotCatalog from "../utils/useBallotCatalog";
-import { ballotThemeStyle } from "../utils/ballotAppearance";
 import StudentBallotView from "../components/StudentBallotView";
 import { VotingStatus } from "../components/VoterLayout";
 import "./VoterPages.css";
@@ -13,7 +12,7 @@ function titleKeys(titles) {
   return new Set((titles || []).map((title) => title.toLowerCase()));
 }
 
-export default function StudentBallot({ division, theme, ballotHeader, themeError, retryTheme }) {
+export default function StudentBallot({ division, ballotHeader }) {
   const navigate = useNavigate();
   const [verified, setVerified] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -116,15 +115,14 @@ export default function StudentBallot({ division, theme, ballotHeader, themeErro
     }
   }
 
-  if (!ballot || !theme) {
-    const message = loadError || catalogError || (themeError && !theme ? "Could not load the ballot theme." : "");
+  if (!ballot) {
+    const message = loadError || catalogError;
     function retry() {
       if (loadError) {
         setLoadError("");
         setLoadAttempt((count) => count + 1);
       }
       if (!ballot && verified) refreshCatalog();
-      if (!theme) retryTheme();
     }
 
     return (
@@ -146,7 +144,7 @@ export default function StudentBallot({ division, theme, ballotHeader, themeErro
   );
 
   return (
-    <div className="voter-page student-ballot-page" data-ballot-theme={theme.id} style={ballotThemeStyle(theme)}>
+    <div className="voter-page student-ballot-page">
       <main>
         <StudentBallotView
           ballotHeader={ballotHeader}

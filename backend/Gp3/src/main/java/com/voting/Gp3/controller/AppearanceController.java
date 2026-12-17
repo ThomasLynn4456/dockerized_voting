@@ -35,12 +35,16 @@ public class AppearanceController {
     private final ElectionSettingService settings;
     private final ImageStorageService images;
     private final ThemeRegistry registry;
+    private final DecorationRegistry decorations;
 
     public AppearanceController(ElectionSettingService settings, ImageStorageService images, ObjectMapper mapper) throws IOException {
         this.settings = settings;
         this.images = images;
         try (var file = new ClassPathResource("ballot-themes.json").getInputStream()) {
             this.registry = mapper.readValue(file, ThemeRegistry.class);
+        }
+        try (var file = new ClassPathResource("home-decorations.json").getInputStream()) {
+            this.decorations = mapper.readValue(file, DecorationRegistry.class);
         }
     }
 
@@ -49,12 +53,14 @@ public class AppearanceController {
         var setting = settings.getSetting();
         String themeId = setting.getBallotThemeId();
         String colorId = setting.getNavbarColorId();
+        String decorationId = setting.getHomeDecorationId();
         BallotHeaderSettings header = setting.getBallotHeader();
         String logoUrl = header.logoPath() == null ? null : "/api/" + header.logoPath();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(new Appearance(supportsTheme(themeId) ? themeId : registry.defaultThemeId(), registry.themes(),
                         supportsNavbarColor(colorId) ? colorId : MATCH_BALLOT, registry.navbarColors(),
-                        new BallotHeader(header.title(), header.layout(), header.font(), header.fontSize(), logoUrl)));
+                        new BallotHeader(header.title(), header.layout(), header.font(), header.fontSize(), logoUrl),
+                        supportsDecoration(decorationId) ? decorationId : decorations.defaultDecorationId()));
     }
 
     @PutMapping
@@ -83,6 +89,15 @@ public class AppearanceController {
         return getAppearance();
     }
 
+    @PutMapping("/home-decoration")
+    public ResponseEntity<?> saveHomeDecoration(@RequestBody PublishHomeDecoration payload) {
+        if (!supportsDecoration(payload.decorationId())) {
+            return badRequest("Choose a supported homepage decoration.");
+        }
+        settings.updateHomeDecoration(payload.decorationId());
+        return getAppearance();
+    }
+
     @PutMapping(value = "/header", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> publishHeader(@RequestParam String title, @RequestParam String layout,
             @RequestParam String font, @RequestParam int fontSize, @RequestParam(required = false) MultipartFile logo,
@@ -101,7 +116,7 @@ public class AppearanceController {
         String logoPath = null;
         if (logo != null) {
             try {
-                logoPath = images.storeBallotLogo(logo);
+                logoPath = images.storeRasterImage(logo);
             } catch (InvalidImageException ex) {
                 return badRequest(ex.getMessage());
             }
@@ -142,12 +157,19 @@ public class AppearanceController {
         return registry.navbarColors().stream().anyMatch(color -> color.id().equals(id));
     }
 
+    private boolean supportsDecoration(String id) {
+        return decorations.decorations().stream().anyMatch(decoration -> decoration.id().equals(id));
+    }
+
     public record PublishTheme(String themeId, String navbarColorId) {}
     public record PublishNavbarColor(String colorId) {}
+    public record PublishHomeDecoration(String decorationId) {}
     public record Theme(String id, String name, Map<String, String> colors) {}
     public record NavbarColor(String id, String name, String background, String text, String hover, String pressed) {}
     public record ThemeRegistry(String defaultThemeId, List<Theme> themes, List<NavbarColor> navbarColors) {}
+    public record DecorationPreset(String id, String name) {}
+    public record DecorationRegistry(String defaultDecorationId, List<DecorationPreset> decorations) {}
     public record BallotHeader(String title, String layout, String font, int fontSize, String logoUrl) {}
     public record Appearance(String activeThemeId, List<Theme> themes,
-            String activeNavbarColorId, List<NavbarColor> navbarColors, BallotHeader ballotHeader) {}
+            String activeNavbarColorId, List<NavbarColor> navbarColors, BallotHeader ballotHeader, String homeDecorationId) {}
 }

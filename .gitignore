@@ -1,3 +1,6 @@
 # Deployment secrets (copy .env.example to .env on the server)
 .env
 
+
+# Generated responsive homepage photos
+/candidates_images/.home-thumbnails/

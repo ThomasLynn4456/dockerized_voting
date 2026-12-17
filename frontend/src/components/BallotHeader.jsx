@@ -1,4 +1,5 @@
 import { useState } from "react";
+import LineReveal from "./LineReveal";
 import { DEFAULT_BALLOT_HEADER } from "../utils/ballotAppearance";
 import "@fontsource-variable/dm-sans/wght.css";
 import "@fontsource-variable/playfair-display/wght.css";
@@ -17,7 +18,7 @@ export default function BallotHeader({ settings = DEFAULT_BALLOT_HEADER, status,
         <div className="ballot-logo" data-placeholder={!logoUrl} aria-hidden="true">
           {logoUrl ? <img src={logoUrl} alt="" onError={() => setFailedLogoUrl(logoUrl)} /> : <span>MTU</span>}
         </div>
-        <Heading className="ballot-event-title">{settings.title.trim() || DEFAULT_BALLOT_HEADER.title}</Heading>
+        <LineReveal as={Heading} enabled={!preview} className="ballot-event-title">{settings.title.trim() || DEFAULT_BALLOT_HEADER.title}</LineReveal>
       </div>
       {status && <div className="ballot-status">{status}</div>}
     </header>

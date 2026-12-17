@@ -1,115 +1,66 @@
 .auth-page {
-    min-height: calc(100vh - 64px);
-
-    display: flex;
-    justify-content: center;
-    align-items: center;
-
-    padding: 30px 20px;
-
-    background: #f5f5f5;
-    color: #233b34;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 20px var(--site-gutter);
+  color: var(--ballot-body);
+  background: var(--ballot-page);
 }
 
 .auth-card {
-    width: 100%;
-    max-width: 420px;
-
-    padding: 35px;
-
-    background: white;
-
-    border-radius: 12px;
-
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.1);
+  width: min(100%, 440px);
+  padding: clamp(22px, 5vw, 38px);
+  border: 1px solid var(--ballot-border);
+  border-top: 4px solid var(--ballot-selection);
+  border-radius: var(--panel-radius);
+  background: var(--ballot-surface);
+  box-shadow: var(--panel-shadow);
 }
 
 .auth-card h1 {
-    text-align: center;
-    margin-bottom: 10px;
-    color: #1f4037;
-    font-size: var(--text-page-title);
-    line-height: var(--leading-heading);
-    letter-spacing: var(--tracking-heading);
+  margin-block: 8px 24px;
+  color: var(--ballot-heading);
+  font-size: var(--text-page-title);
+  font-weight: 720;
+  line-height: var(--leading-heading);
+  letter-spacing: var(--tracking-display);
 }
 
-.auth-subtitle {
-    text-align: center;
-    color: #607169;
-    margin-bottom: 30px;
+.auth-card .form-group { margin-bottom: 16px; }
+
+.auth-card .form-group label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--ballot-heading);
+  font-size: var(--text-small);
+  font-weight: 650;
 }
 
-.form-group {
-    margin-bottom: 20px;
+.auth-card .form-group input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid var(--ballot-border);
+  border-radius: 10px;
+  color: var(--ballot-heading);
+  background: var(--ballot-surface);
 }
 
-.form-group label {
-    display: block;
-
-    margin-bottom: 8px;
-
-    font-weight: 600;
+.auth-card :is(input, button, a):focus-visible {
+  outline: 3px solid var(--ballot-focus);
+  outline-offset: 2px;
 }
 
-.form-group input {
-    width: 100%;
-
-    padding: 12px;
-
-    border: 1px solid #ccc;
-
-    border-radius: 7px;
-
-    font-size: var(--text-body);
-
-    outline: none;
-    text-transform: none;
-}
-
-.form-group input:focus {
-    border-color: #1f4037;
-    box-shadow: 0 0 0 3px #237e6514;
-}
-
-.auth-card { border: 1px solid #dce6df; box-shadow: 0 16px 42px -22px #233b3433; }
-.auth-card h1 { font-weight: 650; }
-.form-group label { font-size: var(--text-small); }
-.form-group input { transition: border-color 160ms, box-shadow 160ms; }
-
-@media (prefers-reduced-motion: no-preference) {
-    .auth-button { transition: background-color 160ms, transform 160ms; }
-    .auth-button:enabled:active { transform: translateY(1px); }
-}
-
-.auth-button {
-    width: 100%;
-
-    padding: 13px;
-
-    border: none;
-
-    border-radius: 7px;
-
-    background: #1f4037;
-    color: white;
-
-    font-size: var(--text-body);
-    font-weight: 650;
-
-    cursor: pointer;
-}
-
-.auth-button:hover:enabled {
-    background: #16382e;
-}
-
-.auth-button:disabled {
-    opacity: 0.65;
-    cursor: wait;
-}
-
-.auth-button.auth-button-cooldown:disabled {
-    cursor: not-allowed;
+.auth-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 8px;
+  color: var(--ballot-selection);
+  font-size: var(--text-small);
+  font-weight: 650;
+  text-underline-offset: .2em;
 }
 
 .auth-card .auth-cooldown {
@@ -118,7 +69,7 @@
     color: #71501d;
     background: #fff8e9;
     border: 1px solid #e5ce9c;
-    border-radius: 7px;
+    border-radius: 10px;
     font-size: var(--text-small);
 }
 
@@ -142,9 +93,18 @@
     color: #8c2733;
     background: #fff1f2;
     border: 1px solid #e7b9c0;
-    border-radius: 7px;
+    border-radius: 10px;
     font-size: var(--text-small);
     overflow-wrap: anywhere;
+}
+
+.auth-session-note {
+    margin-bottom: 16px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    color: var(--ballot-heading);
+    background: var(--ballot-selected-fill);
+    font-size: var(--text-small);
 }
 
 .auth-card .auth-field-error {
@@ -160,20 +120,4 @@
 .auth-card input[aria-invalid="true"]:focus {
     outline: 2px solid #e7b9c0;
     outline-offset: 2px;
-}
-
-.auth-button:focus-visible {
-    outline: 3px solid #237e65;
-    outline-offset: 3px;
-}
-
-.auth-brand {
-    margin: 0 0 8px;
-    text-align: center;
-    color: #b47b20;
-    font-size: 13px;
-    font-weight: 800;
-    letter-spacing: 1.4px;
-    line-height: 1.4;
-    text-transform: uppercase;
 }

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import apiFetch from "../services/apiFetch";
 import BallotCandidate from "../components/BallotCandidate";
+import LineReveal from "../components/LineReveal";
+import ProgressiveCardGrid from "../components/ProgressiveCardGrid";
 import { VoterDialog, VotingStatus } from "../components/VoterLayout";
 import { useVotingSchedule, useVotingCountdown } from "../utils/votingTime";
 import useBallotCatalog from "../utils/useBallotCatalog";
@@ -100,9 +102,11 @@ function TeacherBallot({ token }) {
     <div className="voter-page">
       <main className="voter-width voter-main">
         <section className="voter-intro">
-          <div className="voter-intro-text">
-            <h1>Teacher ballot</h1>
-            {!error && !loading && <p>{canVote ? "Choose a division and cast one vote per title." : "You can still browse candidate profiles and photos."}</p>}
+          <div>
+            <LineReveal as="h1">Teacher ballot</LineReveal>
+            {!error && !loading && (
+              <LineReveal as="p" delay={85} direction="right">{canVote ? "Choose a division and cast one vote per title." : "You can still browse candidate profiles and photos."}</LineReveal>
+            )}
           </div>
           {!error && !loading && <VotingStatus closed={isVotingClosed} countdown={countdown} schedule={schedule} />}
         </section>
@@ -120,14 +124,14 @@ function TeacherBallot({ token }) {
                   <button key={value} type="button" aria-pressed={division === value} onClick={() => setDivision(value)}>{label}</button>
                 ))}
               </div>
-              <div className="voter-section-heading voter-intro-text">
+              <div className="voter-section-heading">
                 <h2 id="teacher-candidates-heading">Candidates</h2>
                 <span>{visibleCandidates.length} {visibleCandidates.length === 1 ? "candidate" : "candidates"}</span>
               </div>
               {feedback && <p className={`voter-feedback ${feedback.error ? "is-error" : ""}`} role={feedback.error ? "alert" : "status"}>{feedback.message}</p>}
               {visibleCandidates.length ? (
-                <div className="voter-candidate-grid">
-                  {visibleCandidates.map((candidate, index) => (
+                <ProgressiveCardGrid as="div" key={division} className="voter-candidate-grid" items={visibleCandidates}
+                  moreLabel="Show more candidates" renderCard={(candidate, index) => (
                     <BallotCandidate
                       key={candidate.id}
                       candidate={candidate}
@@ -140,8 +144,7 @@ function TeacherBallot({ token }) {
                       submitting={submitting}
                       onChoose={setChoice}
                     />
-                  ))}
-                </div>
+                  )} />
               ) : <p className="voter-empty">No candidates have been added to this ballot yet.</p>}
             </section>
           )}

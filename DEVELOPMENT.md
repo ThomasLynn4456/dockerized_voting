@@ -34,10 +34,12 @@ node --test tests/*.test.js
 
 After a UI rebuild, check the affected route and a read-only API such as `/api/titles/voting-time`. For student sign-in, simulate the Telegram connection and code delivery. Check the code popup and the returning student’s voted titles. Use temporary data for vote or token tests.
 
+The Docker backend includes ImageMagick (`convert`) for responsive home gallery photos, including HEIC. Install ImageMagick with HEIC support when running the backend directly outside Docker. Derivatives are generated lazily in `candidates_images/.home-thumbnails/`; no database migration is needed for exhibition rooms.
+
 Backend tests use MySQL, including the tests for concurrency and legacy schema upgrades. With Java 21 available, run `./mvnw -B test` from `backend/Gp3/` with `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` pointing to a disposable test database. For Docker-only setups, run from the root:
 
 ```sh
-docker build --target build -f backend/Gp3/Dockerfile -t voting-backend-test .
+docker build --target test -f backend/Gp3/Dockerfile -t voting-backend-test .
 docker run --rm -d --name voting-test-db -e MYSQL_DATABASE=voting_test -e MYSQL_ROOT_PASSWORD=local-test-only mysql:8.4
 docker logs voting-test-db
 ```

@@ -1,0 +1,73 @@
+.exhibition-page,
+.exhibition-page-content {
+  display: contents;
+}
+
+.exhibition-page.has-exhibition {
+  --exhibition-wall-space: 190px;
+  display: block;
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  padding-top: var(--exhibition-wall-space);
+  background: var(--ballot-page);
+}
+
+.has-exhibition > .exhibition-page-backdrop {
+  position: absolute;
+  inset: 0 0 auto;
+  height: min(100%, 900px);
+  overflow: hidden;
+  pointer-events: none;
+  /* Fade only the room layer into long, scrolling page backgrounds. */
+  mask-image: linear-gradient(black 70%, transparent);
+}
+
+.has-exhibition > .exhibition-page-content {
+  display: block;
+  position: relative;
+  z-index: 1;
+}
+
+.exhibition-page-backdrop .exhibition-room .room-prop {
+  top: 42px;
+  width: 33%;
+  height: 145px;
+}
+
+.exhibition-page-backdrop .exhibition-room .room-blueprint {
+  top: 48px;
+  left: 37%;
+  width: 26%;
+  max-height: 105px;
+}
+
+.exhibition-page-backdrop .exhibition-room .room-plaque {
+  top: 157px;
+}
+
+/* Preserve opaque card surfaces; expose the room only behind page containers. */
+.has-exhibition > .exhibition-page-content > :is(.welcome-screen, .auth-page, .voter-page, .result-page) {
+  min-height: calc(100dvh - var(--exhibition-wall-space));
+  background: transparent;
+}
+
+.has-exhibition .student-ballot-page .ballot-view {
+  background: transparent;
+}
+
+@media (min-width: 700px) {
+  .exhibition-page.has-exhibition { --exhibition-wall-space: 208px; }
+  .exhibition-page-backdrop .exhibition-room .room-prop {
+    top: 42px;
+    width: 24%;
+    height: 166px;
+  }
+  .exhibition-page-backdrop .exhibition-room .room-blueprint {
+    top: 50px;
+    left: 44%;
+    width: 12%;
+    max-height: 120px;
+  }
+  .exhibition-page-backdrop .exhibition-room .room-plaque { top: 179px; }
+}
