@@ -1,6 +1,7 @@
+import PhotoReveal from "./PhotoReveal";
 import { useEffect, useRef, useState } from "react";
 import {
-  DEFAULT_WELCOME_IMAGE, fetchWelcomeContent, restoreCampusPhoto, saveWelcomeContent,
+  DEFAULT_WELCOME_IMAGE, fetchWelcomeContent, saveWelcomeContent,
 } from "../services/welcomeContent";
 import "./WelcomeEditor.css";
 
@@ -123,7 +124,7 @@ export default function WelcomeEditor() {
       </div>
       <figure className="welcome-editor-preview">
         <figcaption>Photo preview</figcaption>
-        <img src={image} onError={restoreCampusPhoto} alt="Welcome page photo preview" />
+        <PhotoReveal className="welcome-editor-preview-photo" src={image} fallbackSrc={DEFAULT_WELCOME_IMAGE} alt="Welcome page photo preview" />
       </figure>
       <div className="welcome-editor-actions">
         {error && <p className="candidate-form-error" role="alert">{error}</p>}

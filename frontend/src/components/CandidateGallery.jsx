@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { acquireHeicPreview, hasHeicPreview, isHeicReference } from "../utils/heicPreview";
+import PhotoReveal from "./PhotoReveal";
 import usePhotoSwipe from "../utils/usePhotoSwipe";
 import "./CandidateGallery.css";
 
@@ -9,7 +10,7 @@ const PHOTO_SLOTS = [
   { name: "previous", offset: -1 },
 ];
 
-function GalleryImage({ src, alt, loaded, onLoad, expanded = false, background = false }) {
+function GalleryImage({ src, alt, onReady, expanded = false, background = false, visible = true, completedPhotos }) {
   const [failed, setFailed] = useState(false);
   const [needsPreview, setNeedsPreview] = useState(() => hasHeicPreview(src));
   const [preview, setPreview] = useState("");
@@ -33,28 +34,16 @@ function GalleryImage({ src, alt, loaded, onLoad, expanded = false, background =
     );
   }
 
-  return (
-    <>
-      {!loaded && <span className="gallery-loading" role="status">Loading photo…</span>}
-      {(!needsPreview || preview) && (
-        <img
-          src={preview || src}
-          alt={alt}
-          className="gallery-image-main"
-          data-loaded={Boolean(loaded)}
-          loading={expanded ? "eager" : "lazy"}
-          fetchPriority={expanded ? "high" : background ? "low" : "auto"}
-          decoding="async"
-          draggable={false}
-          onLoad={onLoad}
-          onError={() => {
-            if (!needsPreview && isHeicReference(src)) setNeedsPreview(true);
-            else setFailed(true);
-          }}
-        />
-      )}
-    </>
-  );
+  return <PhotoReveal src={needsPreview ? preview || undefined : src}
+    className="gallery-image-reveal" imageClassName="gallery-image-main" alt={alt}
+    visible={visible} photoKey={src} completedPhotos={completedPhotos}
+    placeholder={<span className="gallery-loading">Loading photo…</span>}
+    loading={expanded ? "eager" : "lazy"} fetchPriority={expanded ? "high" : background ? "low" : "auto"}
+    draggable={false} onReady={onReady}
+    onError={() => {
+      if (!needsPreview && isHeicReference(src)) setNeedsPreview(true);
+      else setFailed(true);
+    }} />;
 }
 
 export default function CandidateGallery({ candidate, resolveImageUrl, className = "", ready = true }) {
@@ -64,6 +53,7 @@ export default function CandidateGallery({ candidate, resolveImageUrl, className
   const [position, setPosition] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const [loadedImages, setLoadedImages] = useState(() => new Set());
+  const [revealedPhotos] = useState(() => new Set());
   const dialog = useRef(null);
   const titleId = useId();
   const index = position < images.length ? position : 0;
@@ -141,7 +131,8 @@ export default function CandidateGallery({ candidate, resolveImageUrl, className
           const isFront = slot === "front";
           return (
             <div className="gallery-sheet" data-slot={slot} key={image} aria-hidden={!isFront}>
-              {ready && <GalleryImage src={resolveImageUrl(image)} loaded={loadedImages.has(image)} onLoad={() => rememberImage(image)} background={!isFront}
+              {ready && <GalleryImage src={resolveImageUrl(image)} visible={slot !== "parked"} onReady={() => rememberImage(image)} background={!isFront}
+                completedPhotos={revealedPhotos}
                 alt={isFront ? `${name}, ${photoLabel.toLowerCase()}` : ""} />}
             </div>
           );
@@ -175,7 +166,7 @@ export default function CandidateGallery({ candidate, resolveImageUrl, className
           </header>
           <div className="gallery-lightbox-photo" {...swipeHandlers}>
             <GalleryImage key={activeImage} src={resolveImageUrl(activeImage)} alt={`${name}, ${photoLabel.toLowerCase()}`}
-              loaded={loadedImages.has(activeImage)} onLoad={() => rememberImage(activeImage)} expanded />
+              completedPhotos={revealedPhotos} onReady={() => rememberImage(activeImage)} expanded />
             {arrows()}
           </div>
           {progress(true)}

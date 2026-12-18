@@ -1,0 +1,31 @@
+.photo-reveal {
+  position: relative;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: hidden;
+}
+
+.photo-reveal-image,
+.photo-reveal-placeholder {
+  position: absolute;
+  inset: 0;
+}
+
+.photo-reveal-image { clip-path: inset(0 0 100% 0); }
+.photo-reveal-image[data-complete="true"] { clip-path: inset(0); }
+
+/* A zero-area clip can prevent a native lazy image from requesting its file. */
+.photo-reveal[data-state="loading"] .photo-reveal-image { clip-path: none; opacity: 0; }
+
+.photo-reveal-image > img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.photo-reveal-placeholder {
+  background: linear-gradient(145deg, var(--ballot-selected-fill), var(--ballot-page));
+  box-shadow: inset 0 3px 14px color-mix(in srgb, var(--ballot-heading) 14%, transparent);
+  pointer-events: none;
+}

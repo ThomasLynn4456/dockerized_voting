@@ -1,5 +1,6 @@
 import apiFetch from "../services/apiFetch";
 import CategoryVoteTables from "../components/CategoryVoteTables";
+import CategoryVoteSummary from "../components/CategoryVoteSummary";
 import { lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AdminSessionContext, clearCandidateDraft, readCandidateDraft } from "../utils/adminSession";
 import { buildDashboardResults } from "../utils/dashboardResults";
@@ -13,6 +14,7 @@ import "./Dashboard.css";
 import { fetchVoteWeights } from "../services/voteWeights";
 import { saveVotingTime, useVotingSchedule, useVotingCountdown } from "../utils/votingTime";
 import { announceBallotCatalogUpdate } from "../utils/useBallotCatalog";
+import { useLiveRefresh } from "../utils/liveRefresh";
 import CandidateGallery from "../components/CandidateGallery";
 import CandidateEditor from "../components/CandidateEditor";
 import { VotingStatus } from "../components/VoterLayout";
@@ -44,7 +46,8 @@ function Dashboard() {
     const [successMessage, setSuccessMessage] = useState("");
     const [teacherTokenHistory, setTeacherTokenHistory] = useState([]);
     const teacherTokenRequest = useRef(0);
-    const [backendVoteTotals, setBackendVoteTotals] = useState({ student: 0, teacher: 0, total: 0 });
+    const [categoryTotals, setCategoryTotals] = useState(null);
+    const [voteTotalsError, setVoteTotalsError] = useState(false);
     const [resultLeaders, setResultLeaders] = useState([]);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [deadlineDraft, setDeadlineDraft] = useState(null);
@@ -53,6 +56,23 @@ function Dashboard() {
     const deadlineInput = deadlineDraft ?? formatLocalDeadline(votingSchedule?.deadline);
     const { countdown: timerCountdown, isVotingClosed } = useVotingCountdown(votingSchedule);
     const [activePanel, setActivePanel] = useState(() => candidateEditor ? "candidates" : "overview");
+
+    const refreshVoteTotals = useLiveRefresh(async (signal) => {
+        try {
+            const response = await apiFetch(`${TITLES_API_URL}/totals`, { cache: "no-store", signal });
+            if (!response.ok) throw new Error("Unable to load category vote totals.");
+            const totals = await response.json();
+            const categories = Object.entries(totals).map(([category, { student, teacher }]) => ({
+                category, student, teacher, total: student + teacher,
+            }));
+            if (!signal.aborted) {
+                setCategoryTotals(categories);
+                setVoteTotalsError(false);
+            }
+        } catch {
+            if (!signal.aborted || signal.reason?.name === "TimeoutError") setVoteTotalsError(true);
+        }
+    }, { enabled: activePanel === "overview", interval: 30_000 });
 
     const loadCandidates = async () => {
         try {
@@ -92,7 +112,6 @@ function Dashboard() {
         clearCandidateDraft();
         loadCandidates();
         loadTitles();
-        loadVoteSummary();
         loadPublishedResults();
         loadVoteWeights();
     }, []);
@@ -166,23 +185,6 @@ function Dashboard() {
         const target = new Date(Date.now() + (votingSchedule?.serverTimeOffset || 0) + minutes * 60 * 1000);
         setDeadlineDraft(formatLocalDeadline(target));
         handleSaveDeadline(target.toISOString());
-    };
-
-    const loadVoteSummary = async () => {
-        try {
-            const response = await apiFetch(`${TITLES_API_URL}/summary`);
-            if (!response.ok) {
-                throw new Error("Unable to load vote summary.");
-            }
-            const data = await response.json();
-            setBackendVoteTotals({
-                student: Number(data.student || 0),
-                teacher: Number(data.teacher || 0),
-                total: Number(data.total || 0),
-            });
-        } catch (loadError) {
-            setError(loadError.message);
-        }
     };
 
     const loadTitles = async () => {
@@ -267,7 +269,7 @@ function Dashboard() {
             if (!response.ok) throw new Error("Unable to delete title.");
             announceBallotCatalogUpdate();
             setTitles((previous) => previous.filter((item) => item.id !== title.id));
-            await Promise.all([loadCandidates(), loadVoteSummary(), loadPublishedResults()]);
+            await Promise.all([loadCandidates(), loadPublishedResults()]);
         } catch (deleteError) {
             setError(deleteError.message || "Unable to delete title.");
         }
@@ -382,7 +384,6 @@ function Dashboard() {
 
 
             await loadCandidates();
-            await loadVoteSummary();
             await loadPublishedResults();
             setError("");
             setSuccessMessage(`Candidate number ${candidate?.no ?? ""} was deleted and is available again.`);
@@ -392,8 +393,11 @@ function Dashboard() {
         }
     };
 
-    const studentVotes = Number(backendVoteTotals.student || 0);
-    const teacherVotes = Number(backendVoteTotals.teacher || 0);
+    const voteTotals = (categoryTotals ?? []).reduce((sum, category) => ({
+        student: sum.student + category.student,
+        teacher: sum.teacher + category.teacher,
+        total: sum.total + category.total,
+    }), { student: 0, teacher: 0, total: 0 });
     const { leaders: titleLeaderRows, rankings: allTitleResultRows } = useMemo(
         () => voteRatio ? buildDashboardResults(titles, candidates, resultLeaders, voteRatio) : { leaders: [], rankings: [] },
         [titles, candidates, resultLeaders, voteRatio]
@@ -407,7 +411,7 @@ function Dashboard() {
                 loadCandidates(),
                 loadTitles(),
                 activePanel === "teachers" && loadTeacherTokens(),
-                loadVoteSummary(),
+                refreshVoteTotals(),
                 loadPublishedResults(),
                 refreshSchedule(),
                 loadVoteWeights(),
@@ -429,7 +433,6 @@ function Dashboard() {
         ["teachers", "Teacher access"],
     ];
     const panelLabel = panels.find(([id]) => id === activePanel)[1];
-    const totalVotes = studentVotes + teacherVotes;
 
     return (
         <div className="dashboard-page">
@@ -484,9 +487,14 @@ function Dashboard() {
 
                     {activePanel === "overview" && <>
                     <div className="dashboard-overview-grid">
-                        <div className="overview-card vote-total"><span>Votes cast</span><strong>{totalVotes.toLocaleString()}</strong>
-                            <div className="vote-meter" aria-hidden="true"><i style={{width: totalVotes ? `${studentVotes / totalVotes * 100}%` : "0%"}} /></div>
-                            <small>{studentVotes} student · {teacherVotes} teacher</small>
+                        <div className="overview-card vote-total"><span>Votes cast</span>
+                            <strong>{categoryTotals ? voteTotals.total.toLocaleString() : "—"}</strong>
+                            <div className="vote-meter" aria-hidden="true">
+                                <i style={{ width: voteTotals.total ? `${voteTotals.student / voteTotals.total * 100}%` : "0%" }} />
+                            </div>
+                            <small>{categoryTotals
+                                ? `${voteTotals.student.toLocaleString()} student · ${voteTotals.teacher.toLocaleString()} teacher`
+                                : voteTotalsError ? "Counts unavailable" : "Loading votes…"}</small>
                         </div>
                         {[
                             ["Candidates", candidates.length, "candidates", "Manage candidates"],
@@ -499,10 +507,12 @@ function Dashboard() {
                             </div>
                         ))}
                     </div>
+                    <CategoryVoteSummary categories={categoryTotals} totals={voteTotals}
+                        error={voteTotalsError} onRetry={refreshVoteTotals} />
                     <section className="leaderboard-panel">
                         <div className="panel-heading-row">
                             <div>
-                                <h2>Votes by category</h2>
+                                <h2>Candidate rankings by category</h2>
                                 <p>Every candidate, ranked by weighted score.</p>
                             </div>
                             {voteRatio && <span className="panel-count">Student {voteRatio.student}% · Teacher {voteRatio.teacher}%</span>}

@@ -1,0 +1,52 @@
+.fullscreen-glass.hanging-glass-gallery {
+  min-height: max(590px, calc(100svh - var(--navbar-height)));
+  min-height: max(590px, calc(100dvh - var(--navbar-height)));
+  background: radial-gradient(ellipse at 48% 28%, var(--ballot-surface), transparent 72%),
+    linear-gradient(135deg, var(--ballot-page), var(--ballot-selected-fill));
+}
+
+.hanging-glass-gallery .fullscreen-glass-copy {
+  gap: 9px;
+}
+
+.hanging-glass-gallery .fullscreen-glass-copy h1 {
+  color: var(--ballot-heading);
+  font: italic 400 clamp(2.5rem, 7vw, 5.6rem)/.99 Georgia, serif;
+  letter-spacing: -.045em;
+}
+
+.hanging-glass-gallery .fullscreen-glass-copy > p:last-child {
+  max-width: 42ch;
+  color: var(--ballot-muted);
+  font-size: .95rem;
+}
+
+.hanging-glass-gallery .fullscreen-glass-signout {
+  min-height: 44px;
+  padding-inline: 14px;
+  font: 650 var(--text-small)/1 var(--font-ui);
+}
+
+.hanging-glass-gallery .fullscreen-glass-tools [role="status"] {
+  letter-spacing: .08em;
+}
+
+.hanging-glass-gallery .fullscreen-glass-button:focus-visible,
+.hanging-glass-gallery .exhibit-tap:focus-visible {
+  outline: 3px solid var(--ballot-focus);
+  outline-offset: 3px;
+}
+
+@media (max-width: 550px) {
+  .fullscreen-glass.hanging-glass-gallery {
+    min-height: max(590px, calc(100svh - var(--navbar-height)));
+    min-height: max(590px, calc(100dvh - var(--navbar-height)));
+  }
+
+  .hanging-glass-gallery .fullscreen-glass-caption {
+    column-gap: 12px;
+    padding-inline: 18px;
+  }
+
+  .hanging-glass-gallery .fullscreen-glass-tools { gap: 4px; }
+}

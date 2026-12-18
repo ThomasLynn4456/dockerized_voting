@@ -1,4 +1,5 @@
 import { useContext, useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import PhotoReveal from "./PhotoReveal";
 import apiFetch from "../services/apiFetch";
 import { AdminSessionContext, saveCandidateDraft } from "../utils/adminSession";
 import resolveCandidatePhoto from "../utils/candidatePhoto";
@@ -24,19 +25,19 @@ function uploadError(response, body) {
 }
 
 function PhotoPreview({ photo, alt }) {
-  const imageRef = useRef(null);
+  const [source, setSource] = useState("");
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!photo.file) return;
     const url = URL.createObjectURL(photo.file);
-    imageRef.current.src = url;
+    setSource(url);
     return () => URL.revokeObjectURL(url);
   }, [photo.file]);
 
   return failed
     ? <span className="candidate-editor-preview-message">Preview unavailable</span>
-    : <img ref={imageRef} src={photo.file ? undefined : resolveCandidatePhoto(photo.path)}
+    : <PhotoReveal src={photo.file ? source || undefined : resolveCandidatePhoto(photo.path)}
         alt={alt} onError={() => setFailed(true)} />;
 }
 

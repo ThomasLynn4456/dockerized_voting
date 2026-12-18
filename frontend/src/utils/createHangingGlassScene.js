@@ -82,7 +82,7 @@ export default function createHangingGlassScene(canvas, photos, { onReady, onInd
   const clampGeometry = keep(new THREE.BoxGeometry(.19, .21, .31));
   const clampMaterial = keep(new THREE.MeshStandardMaterial({ color: 0xe6e9ea, metalness: .5, roughness: .31 }));
   const wireMaterial = keep(new THREE.LineBasicMaterial({ color: 0x6e8295, transparent: true, opacity: .37 }));
-  const frames = offsets.slice(0, photos.length).map(() => {
+  const frames = offsets.slice(0, Math.min(photos.length, offsets.length)).map(() => {
     const group = new THREE.Group();
     group.visible = false;
     const rim = new THREE.Mesh(frameGeometry, frameMaterial);
@@ -105,6 +105,12 @@ export default function createHangingGlassScene(canvas, photos, { onReady, onInd
   });
 
   const textures = new Map();
+  const disposedTextures = new WeakSet();
+  const disposeTexture = (texture) => {
+    if (!texture || disposedTextures.has(texture)) return;
+    disposedTextures.add(texture);
+    texture.dispose();
+  };
   const wrap = (index) => (index + photos.length) % photos.length;
   const pointer = new THREE.Vector2();
   const ray = new THREE.Raycaster();
@@ -129,9 +135,20 @@ export default function createHangingGlassScene(canvas, photos, { onReady, onInd
       const preview = acquireHeicPreview(src);
       try { return await readPhoto(await preview.url); }
       finally { preview.release(); }
-    }).then((image) => alive ? photoTexture(image) : null).catch(() => null);
+    }).then((image) => alive ? photoTexture(image) : null).catch(() => null)
+      .then((texture) => {
+        if (!alive && texture) disposeTexture(texture);
+        return texture;
+      });
     textures.set(index, request);
     return request;
+  }
+
+  function setTheme(theme = {}) {
+    if (theme.page) scene.fog.color.set(theme.page);
+    if (theme.surface) frameMaterial.color.set(theme.surface);
+    if (theme.border) clampMaterial.color.set(theme.border);
+    if (theme.selection) wireMaterial.color.set(theme.selection);
   }
 
   function place(index, immediately = false) {
@@ -165,6 +182,7 @@ export default function createHangingGlassScene(canvas, photos, { onReady, onInd
     if (!impact) return;
     scene.remove(impact.group);
     impact.group.traverse((part) => part.geometry?.dispose());
+    disposeTexture(impact.face.map);
     impact.face.dispose();
     impact.crack.material.dispose();
     impact = null;
@@ -280,12 +298,7 @@ export default function createHangingGlassScene(canvas, photos, { onReady, onInd
   resume();
 
   return {
-    setTheme(theme) {
-      scene.fog.color.set(theme.page);
-      frameMaterial.color.set(theme.surface);
-      clampMaterial.color.set(theme.border);
-      wireMaterial.color.set(theme.selection);
-    },
+    setTheme,
     setAutoPlay(value) { auto = value; nextAuto = clock + 3.5; },
     drag(offset) { drag = offset; },
     move(direction) { removeImpact(); place(active + direction); },
@@ -307,7 +320,7 @@ export default function createHangingGlassScene(canvas, photos, { onReady, onInd
       canvas.removeEventListener("webglcontextlost", loseContext);
       removeImpact();
       objects.forEach((object) => object.dispose());
-      for (const texture of textures.values()) texture.then((match) => match?.dispose());
+      for (const texture of textures.values()) texture.then(disposeTexture);
       environment.dispose();
       renderer.dispose();
     },

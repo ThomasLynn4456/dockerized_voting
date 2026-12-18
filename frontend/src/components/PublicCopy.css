@@ -1,0 +1,18 @@
+.site-shell {
+  --font-static-copy: "Times New Roman", Times, serif;
+}
+
+.site-shell :is(.welcome-screen, .voter-page, .result-page, .about-page)
+  :is(h1, h2, h3, h4, h5, h6, p, li, dt, dd, figcaption, .room-plaque, .about-credits):not(:is(button, input, select, textarea, label) *) {
+  font-family: var(--font-static-copy);
+}
+
+.site-shell .fullscreen-glass .fullscreen-glass-copy h1,
+.site-shell .student-ballot-page .ballot-view .ballot-title-area .ballot-event-title,
+.site-shell .student-ballot-page .ballot-view .ballot-section-heading :is(h2, h4),
+.site-shell .student-ballot-page .ballot-selection-summary > span,
+.site-shell .voter-page .voter-candidate-heading h3 {
+  font-family: var(--font-static-copy);
+}
+
+.fullscreen-glass-copy > p { overflow-wrap: anywhere; }

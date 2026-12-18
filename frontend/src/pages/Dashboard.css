@@ -168,6 +168,43 @@
 .dashboard-page .candidate-toolbar label { flex: 1; max-width: 360px; min-width: min(200px,100%); }
 
 .dashboard-page {
+    & .category-summary-notice {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 16px;
+        margin-block: 12px;
+        color: var(--muted);
+    }
+
+    & .category-summary-scroll {
+        overflow-x: auto;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+    }
+
+    & .category-summary-table {
+        width: 100%;
+        min-width: 232px;
+        border-collapse: collapse;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    & .category-summary-table :is(th, td) {
+        padding: 9px clamp(6px, 1.5vw, 16px);
+        border-bottom: 1px solid var(--line);
+        text-align: end;
+    }
+
+    & .category-summary-table :is(th, td):not(:first-child) { white-space: nowrap; }
+    & .category-summary-table tr > :first-child { width: 45%; overflow-wrap: anywhere; text-align: start; }
+    & .category-summary-table thead { background: var(--surface-raised); color: var(--muted); font-size: 12px; }
+    & .category-summary-table tfoot { background: var(--surface-raised); font-weight: 700; }
+    & .category-summary-table tfoot :is(th, td) { border-bottom: 0; }
+}
+
+.dashboard-page {
     & .vote-divisions {
         display: grid;
         gap: 32px;

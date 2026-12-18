@@ -1,0 +1,100 @@
+.exhibit-frame {
+  --acrylic-shade: color-mix(in srgb, var(--ballot-heading) 70%, #304953);
+  --acrylic-edge: color-mix(in srgb, var(--ballot-page) 82%, #8caeb2);
+  position: absolute;
+  inset-inline: 0;
+  border-radius: 3px;
+  transform-origin: 50% 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
+.exhibit-face {
+  position: absolute;
+  backface-visibility: hidden;
+  pointer-events: none;
+}
+
+.exhibit-face-front,
+.exhibit-face-back {
+  inset: 0;
+  border-radius: inherit;
+}
+
+.exhibit-face-front {
+  padding: 2px;
+  background: var(--acrylic-edge);
+  box-shadow: 0 3px 6px #17263129, 0 12px 24px #17263120, 0 25px 45px #17263113;
+  pointer-events: auto;
+}
+
+/* Only the photo and front overlay are clipped; the prism remains in 3D. */
+.exhibit-face-front .exhibit-photo { border-radius: 1px; }
+.exhibit-face-front::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse 14% 13% at 0 0, #fff8, transparent 68%),
+    radial-gradient(ellipse 12% 13% at 100% 100%, #e8fff945, transparent 70%),
+    linear-gradient(var(--acrylic-light-angle, 136deg), #fff0 13%, #ffffff17 24%, #fff0 42%);
+  box-shadow: inset 1px 1px 2px #fffa, inset -1px -1px 2px #20394656, inset 0 -3px 1px #d6f7ff73;
+  pointer-events: none;
+}
+.exhibit-face-front .exhibit-tap,
+.exhibit-face-front .exhibit-fracture { inset: 2px; }
+.exhibit-face-front .exhibit-fracture { width: calc(100% - 4px); height: calc(100% - 4px); }
+
+.exhibit-face-back {
+  transform: translateZ(calc(-1 * var(--exhibit-frame-depth))) rotateY(180deg);
+  background: color-mix(in srgb, var(--acrylic-shade) 56%, var(--ballot-page));
+}
+
+.exhibit-face-left,
+.exhibit-face-right {
+  top: 0;
+  bottom: 0;
+  width: var(--exhibit-frame-depth);
+  transform: rotateY(90deg);
+  transform-origin: left center;
+  background:
+    linear-gradient(180deg, #f4ffffae, transparent 10% 91%, #e5fcff87),
+    linear-gradient(90deg, #e9ffffa8, color-mix(in srgb, var(--acrylic-edge) 62%, transparent) 27%,
+      color-mix(in srgb, var(--acrylic-shade) 72%, transparent) 91%, #e3fbfca3);
+}
+.exhibit-face-left {
+  right: 100%;
+  transform-origin: right center;
+  transform: rotateY(-90deg);
+}
+.exhibit-face-right { left: 100%; }
+
+.exhibit-face-top,
+.exhibit-face-bottom {
+  left: 0;
+  right: 0;
+  height: var(--exhibit-frame-depth);
+  transform: rotateX(-90deg);
+  transform-origin: center top;
+}
+
+.exhibit-face-top {
+  bottom: 100%;
+  transform-origin: center bottom;
+  transform: rotateX(90deg);
+  background: linear-gradient(#f9ffffd9, #e8f8faa1 29%, color-mix(in srgb, var(--acrylic-shade) 47%, transparent) 89%, #edffffbf);
+}
+
+.exhibit-face-bottom {
+  top: 100%;
+  background: linear-gradient(#eaffffbf, color-mix(in srgb, var(--acrylic-edge) 53%, transparent) 20%,
+    color-mix(in srgb, var(--acrylic-shade) 83%, transparent) 95%);
+}
+
+.exhibition-home .exhibit-eyelet {
+  border-color: color-mix(in srgb, var(--exhibit-steel) 84%, #222a33);
+  background: radial-gradient(circle at 44% 38%, #fafafa 0 23%, #a5bbc4 25% 45%, #45606e 68%, #b2c2c8);
+  box-shadow: inset 0 1px 0 #fff9, 0 1px 0 1px #26384548, 1px 2px 2px #26384555;
+  transform: translate(-50%, -50%) translateZ(.5px);
+}

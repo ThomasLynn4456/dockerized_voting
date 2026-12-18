@@ -9,6 +9,7 @@ import usePublishedBallotTheme from "./utils/usePublishedBallotTheme";
 
 import Welcome from "./pages/Welcome";
 import "./Responsive.css";
+import "./components/PublicCopy.css";
 
 import Home from "./pages/Home";
 const Login = lazy(() => import("./pages/Login"));
@@ -38,8 +39,8 @@ function AppContent() {
                         <Route path="/login" element={<Login />} />
 
                         {/* Student isolated area */}
-                        <Route path="/home" element={<Home decorationId={homeDecorationId} />} />
-                        <Route path="/student" element={<Home decorationId={homeDecorationId} />} />
+                        <Route path="/home" element={<Home decorationId={homeDecorationId} theme={theme.colors} />} />
+                        <Route path="/student" element={<Home decorationId={homeDecorationId} theme={theme.colors} />} />
 
                         <Route path="/boy" element={<StudentBallot key="male" division="male" ballotHeader={ballotHeader} />} />
                         <Route path="/student/boy" element={<StudentBallot key="male" division="male" ballotHeader={ballotHeader} />} />

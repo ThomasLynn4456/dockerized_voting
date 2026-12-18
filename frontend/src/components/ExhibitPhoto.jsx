@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
+import PhotoReveal from "./PhotoReveal";
 
 function imageSources(src) {
   const match = /^\/api\/candidates_images\/([\w-]+\.[a-z0-9]+)$/i.exec(src || "");
@@ -11,28 +12,16 @@ function imageSources(src) {
   };
 }
 
-export default function ExhibitPhoto({ photo, priority = false, adjacent = false, enabled = true }) {
-  const img = useRef(null);
-  const [state, setState] = useState("loading");
+export default function ExhibitPhoto({ photo, priority, adjacent, enabled, visible, replay, instant }) {
+  const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [cached, setCached] = useState(false);
-  useLayoutEffect(() => {
-    if (img.current?.complete && img.current.naturalWidth) {
-      setState("ready");
-      setCached(true);
-    }
-  }, [enabled, attempt, photo?.src]);
-  async function loaded(event) {
-    const element = event.currentTarget;
-    try { await element.decode(); } catch { /* onError handles unreadable images. */ }
-    if (element === img.current && element.naturalWidth) setState("ready");
-  }
-  return <div className="exhibit-photo" data-state={state} data-cached={cached} aria-busy={enabled && state === "loading"}>
-    {state !== "ready" && <span className="exhibit-shadow" aria-hidden="true" />}
-    {photo?.src && enabled && <img key={attempt} ref={img} {...imageSources(photo.src)} alt={photo.alt || "University gallery photo"}
-      decoding="async" loading="eager" fetchPriority={priority ? "high" : adjacent ? "auto" : "low"} draggable={false}
-      onLoad={loaded} onError={() => setState("error")} />}
-    {state === "error" && <div className="exhibit-error"><span>Photo couldn’t load</span><button type="button" className="fullscreen-glass-button"
-      onClick={(event) => { event.stopPropagation(); setState("loading"); setAttempt(value => value + 1); }}>Retry photo</button></div>}
+  return <div className="exhibit-photo">
+    <PhotoReveal key={attempt} {...imageSources(enabled ? photo?.src : undefined)}
+      alt={photo?.alt || "University gallery photo"} visible={visible} replay={replay} instant={instant}
+      placeholder={<span className="exhibit-shadow" aria-hidden="true" />}
+      fetchPriority={priority ? "high" : adjacent ? "auto" : "low"}
+      draggable={false} onError={() => setFailed(true)} />
+    {failed && <div className="exhibit-error"><span>Photo couldn’t load</span><button type="button" className="fullscreen-glass-button"
+      onClick={(event) => { event.stopPropagation(); setFailed(false); setAttempt(value => value + 1); }}>Retry photo</button></div>}
   </div>;
 }

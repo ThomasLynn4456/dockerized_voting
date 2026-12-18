@@ -19,11 +19,11 @@
 
 .welcome-editor-preview { margin: 0; }
 .welcome-editor-preview figcaption { margin: 4px 0 8px; }
-.welcome-editor-preview img {
+.welcome-editor-preview .welcome-editor-preview-photo {
   display: block;
   width: 100%;
+  height: auto;
   aspect-ratio: 16 / 9;
-  object-fit: cover;
   border: 1px solid var(--line);
   border-radius: 12px;
 }

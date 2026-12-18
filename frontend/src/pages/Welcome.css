@@ -41,9 +41,9 @@
   width: 100%;
   height: clamp(160px, 23vw, 290px);
   margin-top: auto;
-  object-fit: cover;
-  object-position: center 56%;
 }
+
+.welcome-campus img { object-position: center 56%; }
 
 .welcome-signin {
   min-width: 0;

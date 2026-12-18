@@ -1,3 +1,4 @@
+import PhotoReveal from "./PhotoReveal";
 import { useEffect, useState } from "react";
 import { acquireHeicPreview, hasHeicPreview, isHeicReference } from "../utils/heicPreview";
 
@@ -16,7 +17,7 @@ export default function HomeGalleryImage({ src, alt, fileName, onLoad }) {
 
   if (failed) return <span className="home-gallery-photo-message">Photo unavailable</span>;
   if (needsPreview && !preview) return <span className="home-gallery-photo-message">Loading photo…</span>;
-  return <img src={preview || src} alt={alt} loading="lazy" decoding="async" draggable={false} onLoad={onLoad}
+  return <PhotoReveal src={preview || src} alt={alt} loading="lazy" draggable={false} onReady={onLoad}
     onError={() => {
       if (!needsPreview && (isHeicReference(src) || isHeicReference(fileName))) setNeedsPreview(true);
       else setFailed(true);

@@ -1,0 +1,165 @@
+/* This lighting rig belongs to the Home hero. The room artwork is shared by
+   other pages and the appearance editor, which use their own lighting. */
+.fullscreen-glass.exhibition-home {
+  --hero-lamp: #ffeedc;
+  --hero-lamp-core: #fff9f0;
+  --hero-cone-peak: 42%;
+  --hero-wall-wash: 32%;
+  --hero-fixture-glow: 40%;
+  --hero-shadow-color: color-mix(in srgb, var(--ballot-heading) 80%, #202534);
+  --hero-corner-occlusion: 12%;
+  --hero-cast-strength: .21;
+  --hero-bevel-light: color-mix(in srgb, var(--hero-lamp-core) 76%, var(--ballot-surface));
+  background:
+    radial-gradient(ellipse at 48% 28%, color-mix(in srgb, var(--hero-lamp-core) 36%, transparent), transparent 68%),
+    var(--ballot-page);
+}
+
+.exhibition-home > .exhibition-room {
+  background:
+    radial-gradient(ellipse 42% 49% at 36% 32%, color-mix(in srgb, var(--hero-lamp-core) var(--hero-wall-wash), transparent), transparent 100%),
+    radial-gradient(ellipse 39% 46% at 67% 39%, color-mix(in srgb, var(--hero-lamp) 24%, transparent), transparent 100%),
+    linear-gradient(90deg, color-mix(in srgb, var(--hero-shadow-color) var(--hero-corner-occlusion), transparent), transparent 19% 81%,
+      color-mix(in srgb, var(--hero-shadow-color) var(--hero-corner-occlusion), transparent)),
+    linear-gradient(180deg, color-mix(in srgb, var(--hero-shadow-color) 8%, transparent), transparent 22%),
+    var(--ballot-page);
+}
+
+.exhibition-home .room-wall-left {
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--hero-shadow-color) 14%, transparent), transparent 13%),
+    linear-gradient(140deg, color-mix(in srgb, var(--ballot-selection) 14%, var(--ballot-page)), var(--ballot-page) 60%);
+}
+
+.exhibition-home .room-wall-right {
+  background:
+    linear-gradient(270deg, color-mix(in srgb, var(--hero-shadow-color) 11%, transparent), transparent 13%),
+    linear-gradient(220deg, color-mix(in srgb, var(--ballot-selection) 13%, var(--ballot-page)), var(--ballot-page) 65%);
+}
+
+.exhibition-home .room-floor {
+  background:
+    radial-gradient(ellipse 50% 86% at 48% 2%, color-mix(in srgb, var(--hero-lamp) 23%, transparent), transparent 84%),
+    linear-gradient(color-mix(in srgb, var(--hero-shadow-color) 14%, var(--ballot-page)), var(--ballot-page) 83%);
+  box-shadow: inset 0 6px 17px color-mix(in srgb, var(--hero-shadow-color) 13%, transparent);
+}
+
+.exhibition-home .room-light {
+  /* The beam origins line up with the two existing fixtures on .room-track. */
+  --hero-beam-origin: calc(19.52% + 7px);
+  top: 41px;
+  left: calc(var(--hero-beam-origin) - 32%);
+  right: auto;
+  width: 64%;
+  height: 61%;
+  opacity: 1;
+  clip-path: none;
+  transform-origin: 50% 0;
+  background: conic-gradient(from 151deg at 50% 0,
+    transparent 1deg,
+    color-mix(in srgb, var(--hero-lamp) 14%, transparent) 13deg,
+    color-mix(in srgb, var(--hero-lamp-core) var(--hero-cone-peak), transparent) 29deg,
+    color-mix(in srgb, var(--hero-lamp) 14%, transparent) 45deg,
+    transparent 58deg);
+  mask-image: radial-gradient(ellipse 63% 100% at 50% 0, #000, #000c 39%, #0005 66%, transparent 100%);
+  pointer-events: none;
+}
+
+.exhibition-home .room-light-left { transform: rotate(-18deg); }
+.exhibition-home .room-light-right {
+  --hero-beam-origin: calc(55.4% - 7px);
+  transform: rotate(10deg);
+}
+
+.exhibition-home .room-track {
+  opacity: 1;
+  background: linear-gradient(color-mix(in srgb, var(--room-ink) 58%, var(--ballot-page)), var(--room-ink));
+  box-shadow: 0 2px 4px color-mix(in srgb, var(--hero-shadow-color) 24%, transparent);
+}
+
+.exhibition-home .room-track i {
+  background: linear-gradient(105deg, var(--room-ink), color-mix(in srgb, var(--room-ink) 66%, var(--ballot-page)) 82%, var(--room-ink));
+  box-shadow: 1px 2px 3px color-mix(in srgb, var(--hero-shadow-color) 23%, transparent);
+}
+
+.exhibition-home .room-track i::after {
+  position: absolute;
+  content: "";
+  inset: auto 2px 1px;
+  height: 3px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 35%, var(--hero-lamp-core) 28%, var(--hero-lamp) 72%, transparent 100%);
+  box-shadow: 0 1px 5px 1px color-mix(in srgb, var(--hero-lamp) var(--hero-fixture-glow), transparent);
+  pointer-events: none;
+}
+
+.exhibition-home .room-blueprint {
+  filter: drop-shadow(1px 2px 1px color-mix(in srgb, var(--hero-shadow-color) 19%, transparent))
+    drop-shadow(4px 7px 6px color-mix(in srgb, var(--hero-shadow-color) 16%, transparent));
+}
+
+.exhibition-home .room-prop {
+  filter: drop-shadow(1px 2px 1px color-mix(in srgb, var(--hero-shadow-color) 15%, transparent))
+    drop-shadow(2px 5px 4px color-mix(in srgb, var(--hero-shadow-color) 13%, transparent));
+}
+
+.exhibition-home .room-contact { fill: var(--hero-shadow-color); opacity: .21; }
+
+.exhibition-home .room-ledge {
+  filter: drop-shadow(0 2px 1px color-mix(in srgb, var(--hero-shadow-color) 25%, transparent))
+    drop-shadow(0 4px 2px color-mix(in srgb, var(--hero-lamp) 36%, transparent));
+}
+
+.exhibition-home :is(.room-metal, .room-edge, .room-gear) {
+  filter: drop-shadow(-.4px -.55px .35px color-mix(in srgb, var(--hero-lamp-core) 80%, transparent));
+}
+
+.exhibition-home .room-metal {
+  fill: color-mix(in srgb, var(--room-metal) 93%, var(--hero-lamp-core));
+}
+
+.exhibition-home .room-led { filter: drop-shadow(0 0 1px color-mix(in srgb, #a8efd2 48%, transparent)); }
+
+/* The projection code supplies only depth and placement. The near edge and
+   penumbra follow the same transform and soften together as the frame moves. */
+.exhibition-home .exhibit-wall-shadow {
+  --hero-frame-depth: 0;
+  background: none;
+}
+
+.exhibition-home .exhibit-wall-shadow::before,
+.exhibition-home .exhibit-wall-shadow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--hero-shadow-color);
+  pointer-events: none;
+}
+
+.exhibition-home .exhibit-wall-shadow::before {
+  filter: blur(calc(5px + 15px * var(--hero-frame-depth)));
+  opacity: calc(var(--hero-cast-strength) * (.65 + .35 * var(--hero-frame-depth)));
+}
+
+.exhibition-home .exhibit-wall-shadow::after {
+  inset: 2%;
+  filter: blur(calc(2.5px + 8px * var(--hero-frame-depth)));
+  opacity: calc(.045 + .025 * var(--hero-frame-depth));
+}
+
+.exhibition-home .exhibit-hanging-rail {
+  background: linear-gradient(var(--hero-bevel-light), var(--exhibit-edge) 44%, var(--exhibit-steel));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--hero-lamp-core) 78%, transparent),
+    1px 3px 4px color-mix(in srgb, var(--hero-shadow-color) 24%, transparent);
+}
+
+.exhibition-home .exhibit-clamp {
+  background: linear-gradient(100deg, var(--exhibit-edge), var(--hero-bevel-light) 38%, var(--exhibit-edge) 85%);
+  box-shadow: 0 1px 1px color-mix(in srgb, var(--hero-shadow-color) 44%, transparent),
+    1px 3px 3px color-mix(in srgb, var(--hero-shadow-color) 20%, transparent);
+}
+
+.exhibition-home .exhibit-cables line {
+  filter: drop-shadow(-.5px 0 0 color-mix(in srgb, var(--hero-lamp-core) 65%, transparent));
+}

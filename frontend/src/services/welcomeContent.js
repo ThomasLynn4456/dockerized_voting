@@ -23,8 +23,3 @@ export async function saveWelcomeContent(formData) {
   announceUpdate(WELCOME_CHANNEL);
   return content;
 }
-
-export function restoreCampusPhoto(event) {
-  const image = event.currentTarget;
-  if (image.getAttribute("src") !== DEFAULT_WELCOME_IMAGE) image.src = DEFAULT_WELCOME_IMAGE;
-}

@@ -1,3 +1,4 @@
+import PhotoReveal from "../components/PhotoReveal";
 import { useEffect, useRef, useState } from "react";
 import StudentOtpDialog from "../components/StudentOtpDialog";
 import LineReveal from "../components/LineReveal";
@@ -5,7 +6,7 @@ import { fetchCurrentStudent } from "../utils/studentSession";
 import useTelegramConnection, { clearPendingTelegramLink } from "../utils/useTelegramConnection";
 import { useLiveRefresh } from "../utils/liveRefresh";
 import {
-  DEFAULT_WELCOME_IMAGE, DEFAULT_WELCOME_INTRO, WELCOME_CHANNEL, fetchWelcomeContent, restoreCampusPhoto,
+  DEFAULT_WELCOME_IMAGE, DEFAULT_WELCOME_INTRO, WELCOME_CHANNEL, fetchWelcomeContent,
 } from "../services/welcomeContent";
 import "./Welcome.css";
 
@@ -82,10 +83,8 @@ function Welcome({ resumeSession = false }) {
               <LineReveal as="h1" id="welcome-event-title">Freshers’ <em>Welcome</em></LineReveal>
               {content?.intro && <LineReveal as="p" className="welcome-intro" delay={85} direction="right">{content.intro}</LineReveal>}
             </div>
-            {content && (
-              <img className="welcome-campus" src={content.imageUrl || DEFAULT_WELCOME_IMAGE}
-                alt="" loading="lazy" decoding="async" onError={restoreCampusPhoto} />
-            )}
+            <PhotoReveal className="welcome-campus" src={content ? content.imageUrl || DEFAULT_WELCOME_IMAGE : undefined}
+              alt="" loading="lazy" fallbackSrc={DEFAULT_WELCOME_IMAGE} />
           </section>
 
           {currentStudent ? (

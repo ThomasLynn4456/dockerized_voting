@@ -18,39 +18,6 @@
     linear-gradient(135deg, var(--ballot-page), var(--ballot-selected-fill));
 }
 
-.fullscreen-glass-stage,
-.fullscreen-glass-viewport,
-.fullscreen-glass-touch {
-  position: absolute;
-  inset: 0;
-}
-
-.fullscreen-glass-stage > .hanging-gallery {
-  height: 100%;
-  min-height: 0;
-  background: transparent;
-}
-
-.fullscreen-glass-stage .hanging-stage { --pane-width: clamp(130px, 40%, 320px); }
-.fullscreen-glass-stage :is(.hanging-pane, .hanging-trigger, .hanging-shards) { top: 46%; height: min(57%, 420px); }
-.fullscreen-glass-stage .hanging-control { top: 46%; }
-.fullscreen-glass-stage .hanging-control.previous { left: var(--glass-gutter); }
-.fullscreen-glass-stage .hanging-control.next { right: var(--glass-gutter); }
-.fullscreen-glass-stage .hanging-footer.fullscreen-glass-sr { position: absolute; }
-
-.fullscreen-glass-viewport { visibility: hidden; touch-action: pan-y pinch-zoom; }
-.fullscreen-glass-viewport[data-ready="true"] { visibility: visible; }
-.fullscreen-glass-canvas { display: block; width: 100%; height: 100%; }
-
-.fullscreen-glass-touch {
-  border: 0;
-  background: transparent;
-  cursor: grab;
-  touch-action: pan-y pinch-zoom;
-}
-
-.fullscreen-glass-viewport[data-dragging] .fullscreen-glass-touch { cursor: grabbing; }
-
 .fullscreen-glass-caption {
   position: relative;
   display: flex;
@@ -103,24 +70,15 @@
 }
 
 .fullscreen-glass-button:is(:hover, :active) { background: var(--ballot-selected-fill); }
-.fullscreen-glass :is(.fullscreen-glass-button, .fullscreen-glass-touch):focus-visible {
+.fullscreen-glass .fullscreen-glass-button:focus-visible {
   outline: 3px solid var(--ballot-focus);
   outline-offset: -3px;
 }
 .fullscreen-glass :is(.fullscreen-glass-play, .fullscreen-glass-signout) { padding-inline: 12px; font: 650 var(--text-small)/1 var(--font-ui); }
-.fullscreen-glass-signout { position: absolute; z-index: 2; top: 16px; right: var(--glass-gutter); }
-
-.fullscreen-glass-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
+.exhibit-stage { cursor: grab; }
+.exhibit-stage[data-dragging="true"] { cursor: grabbing; }
+.fullscreen-glass-signout { position: absolute; z-index: 3; top: 16px; right: var(--glass-gutter); }
 
 @media (max-width: 550px) {
   .fullscreen-glass-caption { padding-top: 22px; }
-  .fullscreen-glass-stage :is(.hanging-pane, .hanging-trigger, .hanging-shards) { top: 43%; }
-  .fullscreen-glass-stage .hanging-control { top: 43%; }
 }
